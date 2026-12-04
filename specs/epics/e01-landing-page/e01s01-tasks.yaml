@@ -90,8 +90,8 @@ tasks:
         - "Documentation"
   - id: 8
     description: >-
-      Создать scripts/preflight.sh по спецификации, проверить четыре
-      сценария, добавить команду в README.md и приложить вывод
+      Создать scripts/preflight.sh, проверить сценарии из спецификации,
+      добавить команду в README.md и приложить вывод
     verify: "bash scripts/preflight.sh"
     risk: P1
     status: failing

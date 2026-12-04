@@ -26,7 +26,9 @@ Bootstrap по CONVENTIONS.md: после шага 1 сначала выполн
 7. Написать `README.md` с командами запуска и проверок → verify: `test -f README.md && grep -q 'python3 -m http.server' README.md && grep -q 'node --test' README.md`
 8. Создать `scripts/preflight.sh` и описать запуск в `README.md` → verify: `bash scripts/preflight.sh`
 
-Preflight использует Bash `set -euo pipefail`, запускает `node --test --test-reporter=tap 'tests/*.test.js'` и пропускает вывод через `awk '{print} /^# pass [1-9][0-9]*$/ {ok=1} END {exit !ok}'`. Затем выполняет проверку синтаксиса из AGENTS.md. Проверить на временных примерах: нет тестов, тест падает, тест проходит, тест проходит при синтаксической ошибке в другом ES-модуле. Коды: ненулевой, ненулевой, ноль, ненулевой.
+Preflight использует Bash `set -euo pipefail`. Сначала требует `package.json` с `"type": "module"`: `node -e 'require("node:assert/strict").equal(require("./package.json").type, "module")'`. Затем запускает `node --test --test-reporter=tap 'tests/*.test.js'` и пропускает вывод через `awk '{print} /^# pass [1-9][0-9]*$/ {ok=1} END {exit !ok}'`. В конце выполняет проверку синтаксиса из AGENTS.md.
+
+На временных примерах Preflight должен отклонить отсутствующий или неверный тип пакета, ноль тестов, только пропущенные тесты, упавший тест и синтаксическую ошибку в отдельном ES-модуле. Исправный набор должен пройти.
 
 ## Verification Script (Step-by-Step)
 1. Запустить сервер командой из `README.md`, открыть страницу в браузере.
