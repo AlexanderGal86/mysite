@@ -1,0 +1,44 @@
+---
+# specs/epics/e01-landing-page/epic.yaml — written by plan-release.
+id: e01
+title: "Страница-визитка инженерной студии"
+wsjf: 3.8
+total_bcps: 23
+status: backlog
+completion_condition: >-
+  Все истории e01s01–e01s05 в status passing; проверки независимо
+  повторены другим агентом с доказательствами в specs/verifications/;
+  страница согласована владельцем. Первый экран согласован после
+  e01s01 (HARD GATE G1) до начала e01s02–e01s05.
+stories:
+  - id: e01s01
+    title: "Каркас страницы, тема, шапка и первый экран"
+    bcps: 5
+    status: todo
+    spec: e01s01-skeleton-theme-hero.md
+    tasks: e01s01-tasks.yaml
+  - id: e01s02
+    title: "Направления"
+    bcps: 3
+    status: todo
+    spec: e01s02-directions.md
+    tasks: e01s02-tasks.yaml
+  - id: e01s03
+    title: "Демо: панель Linux-инфраструктуры"
+    bcps: 5
+    status: todo
+    spec: e01s03-infra-panel-demo.md
+    tasks: e01s03-tasks.yaml
+  - id: e01s04
+    title: "Демо: UI до и после"
+    bcps: 4
+    status: todo
+    spec: e01s04-ui-before-after-demo.md
+    tasks: e01s04-tasks.yaml
+  - id: e01s05
+    title: >-
+      Порядок работы, контакт, режим без JavaScript, итоговые проверки
+    bcps: 6
+    status: todo
+    spec: e01s05-process-contact-nojs-checks.md
+    tasks: e01s05-tasks.yaml

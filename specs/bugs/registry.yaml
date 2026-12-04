@@ -1,0 +1,4 @@
+---
+# specs/bugs/registry.yaml — реестр дефектов (investigate-bug добавляет строки).
+# Поля строки: bug_id, date, severity, priority, scope, summary, file, status.
+bugs: []

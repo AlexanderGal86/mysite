@@ -1,0 +1,23 @@
+---
+# specs/release-plan.yaml — written by plan-release.
+# release.version — зеркало последней опубликованной версии; вручную
+# не отслеживается. Публикация вне рамок этапа.
+release:
+  version: "0.0.0"
+  codename: "landing"
+  status: planning
+  semantic_release: true
+  bump_hint: major
+epics:
+  - id: e01
+    title: "Страница-визитка инженерной студии"
+    wsjf: 3.8
+    capsule_dir: specs/epics/e01-landing-page
+    file: epics/e01-landing-page/epic.yaml
+    bcps: 23
+bugs:
+  total: 0
+  fixed: 0
+  deferred: 0
+  wontfix: 0
+  registry: specs/bugs/registry.yaml

@@ -1,0 +1,33 @@
+---
+# specs/planning-status.yaml — статусы навыков планирования (run-planning).
+# Статусы историй живут только в execution-status.yaml.
+context_capsule:
+  written_at: "2026-12-03T19:09:00Z"
+  written_by: elaborate-spec
+  feature_name: "Страница-визитка инженерной студии"
+workflows:
+  survey-context:
+    required: true
+    status: done
+  seed-conventions:
+    required: true
+    status: done
+  scope-work:
+    required: true
+    status: done
+  research-first:
+    required: false
+    status: skipped
+    note: "пропущен: зависимостей нет, сеть не разрешена"
+  elaborate-spec:
+    required: false
+    status: done
+  plan-release:
+    required: true
+    status: done
+  slice-tasks:
+    required: true
+    status: done
+  plan-work:
+    required: true
+    status: done
