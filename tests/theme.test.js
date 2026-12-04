@@ -64,4 +64,9 @@ describe('story: e01s01 — тема css/theme.css', () => {
     assert.match(theme, /@container \(width < 36rem\)/u);
     assert.match(theme, /\.hero__stage \{[^}]*container-type: inline-size/u);
   });
+
+  test('метки сцены и схема героя лежат на непрозрачных плашках цвета фона героя', () => {
+    assert.match(theme, /\.hero__stage \.preview > \.label\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
+    assert.match(theme, /\.hero__stage \.scheme\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
+  });
 });

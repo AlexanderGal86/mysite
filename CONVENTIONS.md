@@ -10,10 +10,10 @@
 
 ## GitHub & Git Operations
 
-- Режим работы `solo-git` с публичным remote (`specs/state.yaml`: `workflow_mode: solo-git`).
-- Не работать напрямую в `main`. Каждая задача начинается с ветки через `kickoff-branch`.
-- После gate-проверок из корня основной копии: `bash "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/npm/node_modules/bigpowers/scripts/land-branch.sh" <branch> "<msg>"`.
-- Скрипт поставляется установленным пакетом bigpowers. Если его нет, остановить слияние. Прямой push в `main` запрещён.
+- Режим работы `solo-git` с публичным remote (`specs/state.yaml`: `workflow_mode: solo-git`); с 2026-12-04 (`v1.0.0`) для людей и других машин разрешён и путь pull request — см. README, «Совместная разработка».
+- Не работать напрямую в `main`. Каждая задача начинается с ветки через `kickoff-branch` (для agentic-инструментов) или `git switch -c <type>/<slug>`.
+- Слияние в `main` — двумя путями: (1) pull request с зелёным Preflight в CI — для любого разработчика; (2) для agentic-инструментов после gate-проверок из корня основной копии: `bash "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/npm/node_modules/bigpowers/scripts/land-branch.sh" <branch> "<msg>"`.
+- Скрипт поставляется установленным пакетом bigpowers. Если его нет, агенту остановить слияние и предложить владельцу путь pull request. Прямой push в `main` запрещён.
 - Никаких `Co-authored-by` и иных AI-атрибуций в коммитах. Автор — только владелец репозитория.
 
 ## Agent Workflow Mandates

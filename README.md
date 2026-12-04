@@ -8,7 +8,7 @@
 
 ## Запуск
 
-Нужен Python 3. Браузеры блокируют ES-модули по `file:`, поэтому открывайте страницу через локальный сервер, запущенный из корня проекта:
+Нужен Python 3 (проверено на 3.10). Браузеры блокируют ES-модули по `file:`, поэтому открывайте страницу через локальный сервер, запущенный из корня проекта:
 
     python3 -m http.server 8000 --bind 127.0.0.1
 
@@ -28,11 +28,14 @@
 | Preflight — тесты и синтаксис | `bash scripts/preflight.sh` |
 | Браузеры Firefox и Chrome через `playwright-cli` | `bash specs/verifications/run-hero-browsers.sh` |
 
-| Браузеры Firefox и Chrome через `playwright-cli` | `bash specs/verifications/run-hero-browsers.sh` |
-
 Preflight требует `"type": "module"` в `package.json`, хотя бы один пройденный тест в TAP-выводе (`# pass N`, N ≥ 1) и успешный `node --check` каждого `.js`. Ноль тестов и только пропущенные тесты считаются красным результатом.
 
-Для браузерной проверки нужны Python 3 и глобально установленный `playwright-cli` с Chrome и Firefox (проверено на Firefox 155 и Chrome 154). Скрипт сам поднимает HTTP-сервер на loopback, открывает страницу в обоих браузерах на ширинах от 320 до 1440 px и проверяет раскладку, якоря, клавиатуру, контраст, `prefers-reduced-motion`, обе демонстрации, консоль и запросы, а также страницу без JavaScript. Снимки и результаты он кладёт во временный каталог и печатает его путь.
+Для браузерной проверки нужны Python ≥ 3.9 (в скрипте используется `str.removeprefix`), Bash, `timeout` из coreutils, Node.js 24 и глобальный пакет [`@playwright/cli`](https://www.npmjs.com/package/@playwright/cli) (проверено на `@playwright/cli@0.1.19`), Firefox для Playwright и Google Chrome (проверено на Firefox 155.0 и Chrome 154):
+
+    npm install -g @playwright/cli
+    playwright-cli install-browser firefox
+
+Важно: `playwright-cli install-browser` удаляет из `~/.cache/ms-playwright` сборки браузеров, не зарегистрированные ни одной установленной версией Playwright; если там лежат сборки, нужные другим инструментам, запустите его с `PLAYWRIGHT_SKIP_BROWSER_GC=1` или сначала посмотрите список через `--list`. Chrome берётся системный (канал `chrome`), Chromium из кэша не используется. Скрипт запускает Chrome с `--no-sandbox`, поэтому годится и от root. Скрипт сам поднимает HTTP-сервер на loopback, открывает страницу в обоих браузерах на ширинах от 320 до 1440 px и проверяет раскладку, якоря, клавиатуру, контраст, `prefers-reduced-motion`, обе демонстрации, консоль и запросы, а также страницу без JavaScript. Снимки и результаты он кладёт во временный каталог и печатает его путь.
 
 ## Структура
 
@@ -52,3 +55,10 @@ Preflight требует `"type": "module"` в `package.json`, хотя бы о�
 ## Совместная разработка
 
 Правила проекта — в `AGENTS.md` (для agentic-инструментов) и `CONVENTIONS.md`: ветки вместо работы в `main`, Conventional Commits, зелёный Preflight перед слиянием, планировочная документация в `specs/`. Для новой задачи: `git switch main && git pull && git switch -c <type>/<slug>`, после проверки — pull request в `main`.
+
+Два допустимых пути слияния в `main`, оба заканчиваются зелёным Preflight:
+
+1. **Обычный pull request** (для любого разработчика и любой машины): ветка → push → PR → проверки CI зелёные → слияние через GitHub (squash). Ничего, кроме Git и Node.js, не нужно.
+2. **Скрипт bigpowers** (только там, где установлен пакет bigpowers, например в агентной среде владельца): после gate-проверок из корня основной копии `bash "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/npm/node_modules/bigpowers/scripts/land-branch.sh" <branch> "<сообщение>"`. Он делает squash-коммит и push в `main`; если скрипта нет — используйте путь 1, а не прямой push.
+
+`CONVENTIONS.md` описывает агентный рабочий процесс (bigpowers) и обязательна для agentic-инструментов; для человека путь 1 полностью заменяет его.

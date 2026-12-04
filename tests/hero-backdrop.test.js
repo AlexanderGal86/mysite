@@ -59,22 +59,26 @@ describe('фон героя — геометрия и параметры (js/her
     assert.equal(shouldAnimate(false), true);
   });
 
-  test('backdropSize: масштаб в [0.5, 2] и не больше 4.4 МП пикселей', () => {
+  test('backdropSize: масштаб не выше 2 и не больше 4.4 МП пикселей при любом размере', () => {
+    const budget = (w, h) => Math.sqrt(MAX_PIXELS / (w * h));
     const cases = [
       [1440, 736, 1, 1],
       [1440, 736, 2, 2],
       [390, 1300, 1.5, 1.5],
       [390, 1300, 3, 2],
-      [2560, 1400, 2, Math.sqrt(MAX_PIXELS / (2560 * 1400))],
-      [8000, 4000, 1, 0.5],
+      [2560, 1400, 2, budget(2560, 1400)],
+      [8000, 4000, 1, budget(8000, 4000)],
     ];
     for (const [cssWidth, cssHeight, dpr, expected] of cases) {
       const size = backdropSize(cssWidth, cssHeight, dpr);
       assert.ok(Math.abs(size.scale - expected) < 1e-6, `${cssWidth}×${cssHeight}@${dpr}: масштаб ${size.scale}`);
-      assert.ok(size.scale >= 0.5 && size.scale <= 2, `масштаб вне [0.5, 2]: ${size.scale}`);
-      assert.equal(size.width, Math.round(cssWidth * size.scale));
-      assert.equal(size.height, Math.round(cssHeight * size.scale));
-      if (size.scale > 0.5) assert.ok(size.width * size.height <= MAX_PIXELS * 1.01, `${size.width}×${size.height} больше 4.4 МП`);
+      assert.ok(size.scale > 0 && size.scale <= 2, `масштаб вне (0, 2]: ${size.scale}`);
+      assert.ok(Math.abs(size.width - cssWidth * size.scale) < 1 && Math.abs(size.height - cssHeight * size.scale) < 1, `${cssWidth}×${cssHeight}@${dpr}: размер ${size.width}×${size.height}`);
+      assert.ok(size.width * size.height <= MAX_PIXELS, `${size.width}×${size.height} больше 4.4 МП`);
+    }
+    for (const [w, h] of [[8001, 4001], [12345, 678], [997, 9973], [3000, 3000], [1, 1]]) {
+      const size = backdropSize(w, h, 4);
+      assert.ok(size.width * size.height <= MAX_PIXELS, `${w}×${h}: ${size.width}×${size.height} больше 4.4 МП`);
     }
   });
 
@@ -182,17 +186,30 @@ describe('фон героя — генерация буфера без canvas', 
     assert.ok(later !== rise, 'искра не поднимается');
   });
 
-  test('направление подъёма: искра рисуется выше каймы (больший радиус), а не внутри солнца', () => {
-    const { field } = renderFixture(7);
-    const { arc, sparks } = field;
-    assert.ok(sparks.length > 50, `слишком мало искр: ${sparks.length}`);
-    for (const spark of sparks.slice(0, 40)) {
-      const { rise } = sparkPosition(spark, 1000);
-      const yOn = (radius) => arc.cy - Math.sqrt(radius ** 2 - (spark.x - arc.cx) ** 2);
-      const rimY = yOn(arc.radius);
-      const sparkY = yOn(arc.radius + 2 + rise + spark.lift);
-      assert.ok(sparkY <= rimY + 0.5, `искра ушла вниз: кайма ${rimY.toFixed(1)}, искра ${sparkY.toFixed(1)}`);
-    }
+  test('направление искр: отрисованная точка между кадрами смещается вниз, внутрь солнца', () => {
+    // Проверяется сам paintBackdrop с полем из одной искры: в начале цикла она на кайме, к концу — ниже, в теле солнца.
+    const size = { width: 400, height: 300 };
+    const field = createBackdrop(size.width, size.height, { scale: 0.5, seed: 7 });
+    const arc = field.arc;
+    const x = arc.endX / 2;
+    const rimY = arc.cy - Math.sqrt(arc.radius ** 2 - (x - arc.cx) ** 2);
+    const spark = { angle: Math.atan2(rimY - arc.cy, x - arc.cx), x, lift: 0, life: 1, size: 1, rise: 60, offset: 0 };
+    const alone = { ...field, sparks: [spark] };
+    const image = { ...size, data: new Uint8ClampedArray(size.width * size.height * 4) };
+    const luminous = (time) => {
+      paintBackdrop(image, alone, time);
+      const px = Math.round((arc.cx + Math.cos(spark.angle) * (arc.radius - 2 - sparkPosition(spark, time).rise)) * 0.5);
+      let top = null;
+      for (let y = 0; y < size.height; y += 1) {
+        const at = (y * size.width + px) * 4;
+        if (image.data[at] + image.data[at + 1] + image.data[at + 2] > 540) { top = y; break; }
+      }
+      return { top, px };
+    };
+    const start = luminous(50);
+    const end = luminous(900);
+    assert.ok(start.top !== null && end.top !== null, 'искра не видна на кадрах');
+    assert.ok(end.top > start.top + 10, `искра не ушла вниз: ${start.top} → ${end.top}`);
   });
 });
 

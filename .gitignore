@@ -1,0 +1,12 @@
+# Локальные инструменты и артефакты разработки
+.pi/
+.playwright-cli/
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+
+# bigpowers
+progress.md
+.bigpowers/

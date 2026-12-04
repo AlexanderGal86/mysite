@@ -108,11 +108,22 @@ export default async (page) => {
     });
     check(backdrop.first && backdrop.covers && backdrop.ariaHidden === 'true' && backdrop.pointer === 'none' && backdrop.position === 'absolute' && backdrop.zIndex === '0' && backdrop.rendering === 'pixelated' && backdrop.heroPosition === 'relative' && backdrop.heroBackground !== 'rgba(0, 0, 0, 0)' && backdrop.contentZ.every((z) => z === '1'), `${browser} ${width}px backdrop: ${JSON.stringify(backdrop)}`);
     check(backdrop.width > 0 && backdrop.height > 0 && backdrop.width >= backdrop.cssWidth / 2 - 1 && backdrop.width <= backdrop.cssWidth * 2 + 1 && backdrop.height >= backdrop.cssHeight / 2 - 1 && backdrop.height <= backdrop.cssHeight * 2 + 1 && backdrop.width * backdrop.height <= 4400000 * 1.01, `${browser} ${width}px backdrop size: ${backdrop.width}×${backdrop.height} for ${backdrop.cssWidth}×${backdrop.cssHeight}`);
-    // Текст прямо на холсте: заголовок и подзаголовок; схема лежит ниже дуги в зоне свечения только на широких макетах —
-    // там её строки стоят на непрозрачной плашке (see .scheme в theme.css), панель и метки сцены — тоже на непрозрачных слоях.
+    // Текст прямо на холсте — только заголовок и подзаголовок (их пиксели проверяются выше); всё остальное в герое — на непрозрачных плашках.
     for (const element of await page.locator('.hero__title, .hero__subtitle').all()) {
       if (await element.isVisible()) await backdropContrast(element, `default ${width}px`);
     }
+    // Всё, что стоит в герое прямо на холсте, кроме заголовка и подзаголовка, обязано лежать на непрозрачной плашке.
+    const naked = await page.evaluate(() => [...document.querySelectorAll('.hero h1, .hero h2, .hero p, .hero li, .hero dt, .hero dd, .hero span, .hero a')]
+      .filter((element) => element.children.length === 0 && element.textContent.trim())
+      .filter((element) => !element.matches('.hero__title, .hero__subtitle'))
+      .filter((element) => {
+        for (let node = element; node; node = node.parentElement) {
+          if (getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)') return false;
+        }
+        return true;
+      })
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className}`));
+    check(naked.length === 0, `${browser} ${width}px text directly on the backdrop without an opaque plate: ${JSON.stringify(naked)}`);
     if ([360, 768, 1440].includes(width)) {
       await page.locator('#directions').screenshot({path: `${output}/${browser}-directions-${width}.png`});
       await demo.screenshot({path: `${output}/${browser}-infra-${width}.png`});

@@ -246,8 +246,8 @@ main {
   font-family: var(--font-mono);
 }
 
-/* Плашка под меткой сцены: непрозрачная, как у схемы, чтобы строка читалась на свечении */
-.hero__stage > .preview > .label:last-child {
+/* Плашки под метками сцены: непрозрачные, как у схемы, чтобы строки читались на звёздах и свечении */
+.hero__stage .preview > .label {
   display: inline-block;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius);

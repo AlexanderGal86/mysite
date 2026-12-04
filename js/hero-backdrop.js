@@ -31,11 +31,18 @@ export function shouldAnimate(reducedMotion) {
   return !reducedMotion;
 }
 
-// Холст низкого разрешения: 2 CSS-пикселя на пиксель (зерно «пиксель-арта»), не больше 2.2 МП.
+// Холст в 1 CSS-пиксель на пиксель (в 2 на retina), не больше 4.4 МП: лимит пикселей сильнее минимального масштаба.
 export function backdropSize(cssWidth, cssHeight, devicePixelRatio = 1) {
   const wanted = Math.min(MAX_SCALE, Math.max(MIN_SCALE, PIXEL_SCALE * devicePixelRatio));
-  const scale = Math.max(MIN_SCALE, Math.min(wanted, Math.sqrt(MAX_PIXELS / (cssWidth * cssHeight))));
-  return { scale, width: Math.round(cssWidth * scale), height: Math.round(cssHeight * scale) };
+  const scale = Math.min(wanted, Math.sqrt(MAX_PIXELS / (cssWidth * cssHeight)));
+  // Округление сторон может выйти за лимит на дробном масштабе — добираем целыми пикселями
+  let width = Math.round(cssWidth * scale);
+  let height = Math.round(cssHeight * scale);
+  while (width * height > MAX_PIXELS) {
+    if (width / height > cssWidth / cssHeight) width -= 1;
+    else height -= 1;
+  }
+  return { scale, width, height };
 }
 
 // Круг дуги: центр всегда ниже нижнего края, поэтому видна только верхняя полудуга.
@@ -103,21 +110,31 @@ function glowLift(time) {
 
 const shade = { red: 0, green: 0, blue: 0, pulse: 0, phase: 0 };
 
-// Небо над каймой: свет поднимается от поверхности одной сплошной волной и растворяется в небе к высоте LIFT_HEIGHT,
-// звёзды гуще и ярче у каймы, зерно ±12 уровней. Столбики разной высоты медленно ползут вдоль дуги.
+const sky = { red: 0, green: 0, blue: 0, star: 0 };
+
+// Цвет неба без гало на высоте above над каймой: звёзды гуще и ярче у каймы, зерно ±10 уровней;
+// в тихих зонах (текст героя) звёзд нет. random уже разделён вызовом splitHash.
+function skyTone(above, px, py, quiet) {
+  const calm = quietFade(px, py, quiet);
+  sky.star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
+    ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
+    : 0;
+  const grain = random.noise * 10;
+  sky.red = COLOR.base[0] + COLOR.star[0] * sky.star + grain;
+  sky.green = COLOR.base[1] + COLOR.star[1] * sky.star + grain;
+  sky.blue = COLOR.base[2] + COLOR.star[2] * sky.star + grain;
+}
+
+// Небо над каймой: свет поднимается от поверхности и растворяется к высоте LIFT_HEIGHT.
 function shadeSky(above, px, py, quiet, drift) {
   // Ровная пульсация вокруг планеты: высота свечения дышит вся сразу, без волн вдоль дуги
   const lift = LIFT_HEIGHT * drift;
   const halo = above >= lift ? 0 : STRENGTH.halo * (1 - above / lift) ** 2;
-  const calm = quietFade(px, py, quiet);
-  const star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
-    ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
-    : 0;
-  const grain = random.noise * 10;
-  shade.red = COLOR.base[0] + COLOR.halo[0] * halo + COLOR.star[0] * star + grain;
-  shade.green = COLOR.base[1] + COLOR.halo[1] * halo + COLOR.star[1] * star + grain;
-  shade.blue = COLOR.base[2] + COLOR.halo[2] * halo + COLOR.star[2] * star + grain;
-  shade.pulse = 255 * Math.min(1, halo * 0.5 + star * 0.6);
+  skyTone(above, px, py, quiet);
+  shade.red = sky.red + COLOR.halo[0] * halo;
+  shade.green = sky.green + COLOR.halo[1] * halo;
+  shade.blue = sky.blue + COLOR.halo[2] * halo;
+  shade.pulse = 255 * Math.min(1, halo * 0.5 + sky.star * 0.6);
 }
 
 // Свечение под каймой: серебристая линия, три масштаба затухания, тёмные крапинки и зерно.
@@ -247,12 +264,8 @@ function createBand(field) {
       const above = Math.hypot(px - arc.cx, py - arc.cy) - arc.radius;
       if (above < 0 || above >= LIFT_HEIGHT) continue;
       splitHash(hashPixel(x, y, seed));
-      const calm = quietFade(px, py, quiet);
-      const star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
-        ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
-        : 0;
-      const grain = random.noise * 10;
-      band.push((y * width + x) * 4, above, COLOR.base[0] + COLOR.star[0] * star + grain, COLOR.base[1] + COLOR.star[1] * star + grain, COLOR.base[2] + COLOR.star[2] * star + grain, y % 3 === 2 ? 0.9 : 1);
+      skyTone(above, px, py, quiet);
+      band.push((y * width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1);
     }
   }
   return Float32Array.from(band);

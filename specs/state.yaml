@@ -35,8 +35,8 @@ metrics:
   story_start: '2026-12-04T12:32:34Z'
   story_end: '2026-12-04T13:00:06Z'
 git:
-  branch: feat/landing-hero
-  hash: 6df1491
+  branch: main
+  hash: 9056ba3
   pushed: true
 vcs:
   kind: git
@@ -62,5 +62,6 @@ handoff:
     Все пять историй прошли технические проверки. Независимый прогон
     на 6ceec1f подтвердил 59 тестов, Chrome и Firefox с JavaScript и без него.
     Владелец подтвердил приёмку LAN-версии 2026-12-04.
-    Локальный этап завершён. Публичной публикации не было;
-    ветка feat/landing-hero не слита в main.
+    Ветка feat/landing-hero слита в main как 9056ba3 и выпущена
+    тегом v1.0.0 (первая стабильная версия). Публичной публикации
+    сайта не было.
