@@ -1,0 +1,55 @@
+---
+# specs/epics/e01-landing-page/e01s02-tasks.yaml — written by plan-work.
+story_id: e01s02
+title: "Направления"
+status: failing
+bcps: 3
+spec: e01s02-directions.md
+tasks:
+  - id: 1
+    description: >-
+      Добавить раздел directions с h2 и тремя article:
+      адаптация open-source, заказная разработка,
+      интерфейсы и инфраструктура
+    verify: "node --test tests/directions.test.js"
+    risk: P2
+    status: failing
+    allure:
+      severity: normal
+      categories:
+        - "Content"
+  - id: 2
+    description: >-
+      В каждой карточке написать примеры задач и результат
+      для клиента
+    verify: "test \"$(grep -c 'Результат' index.html)\" -eq 3"
+    risk: P2
+    status: failing
+    allure:
+      severity: normal
+      categories:
+        - "Content"
+  - id: 3
+    description: >-
+      Добавить пометку про GitHub: лицензия, зрелость,
+      соответствие задаче
+    verify: >-
+      grep -q 'лицензи' index.html && grep -q 'зрелост' index.html
+    risk: P3
+    status: failing
+    allure:
+      severity: minor
+      categories:
+        - "Content"
+  - id: 4
+    description: >-
+      Написать tests/directions.test.js: три карточки, структура,
+      иерархия заголовков, нет «Red Hat»
+    verify: "node --test tests/directions.test.js"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Content"
+        - "Structure"

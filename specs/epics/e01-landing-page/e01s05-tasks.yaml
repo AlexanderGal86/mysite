@@ -1,0 +1,83 @@
+---
+# specs/epics/e01-landing-page/e01s05-tasks.yaml — written by plan-work.
+story_id: e01s05
+title: "Порядок работы, контакт, режим без JavaScript, итоговые проверки"
+status: failing
+bcps: 6
+spec: e01s05-process-contact-nojs-checks.md
+tasks:
+  - id: 1
+    description: >-
+      Добавить раздел process: четыре шага, передача с исходниками
+      и инструкциями, поддержка отдельно
+    verify: "node --test tests/content.test.js"
+    risk: P2
+    status: failing
+    allure:
+      severity: normal
+      categories:
+        - "Content"
+  - id: 2
+    description: >-
+      Добавить раздел contact: приглашение описать задачу и пометка
+      «Контакты будут добавлены перед публикацией»
+    verify: "node --test tests/content.test.js"
+    risk: P2
+    status: failing
+    allure:
+      severity: normal
+      categories:
+        - "Content"
+  - id: 3
+    description: >-
+      Добавить noscript-пометки у демо; контент разделов
+      не зависит от JavaScript
+    verify: "node --test tests/content.test.js"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Accessibility"
+  - id: 4
+    description: >-
+      Написать tests/content.test.js: шаги процесса, пометка контакта,
+      нет «Red Hat» и шаблонных контактов
+    verify: "node --test tests/content.test.js"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Content"
+  - id: 5
+    description: >-
+      Написать tests/contrast.test.js: контраст пар CSS-переменных
+      по WCAG без библиотек
+    verify: "node --test tests/contrast.test.js"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Accessibility"
+  - id: 6
+    description: >-
+      Написать tests/no-external-resources.test.js: нет внешних
+      адресов и запросов
+    verify: "node --test tests/no-external-resources.test.js"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Security Review"
+  - id: 7
+    description: Обновить README.md, прогнать Preflight и браузерные сценарии
+    verify: "bash scripts/preflight.sh"
+    risk: P1
+    status: failing
+    allure:
+      severity: high
+      categories:
+        - "Tooling"
