@@ -1,0 +1,99 @@
+/* story: e01s04 — демо «UI до / после»: один список задач; базовые правила — плотный вид «до», .ui--after — группировка и иерархия */
+#ui-demo {
+  overflow-wrap: anywhere;
+}
+
+/* Авторский display перебивает браузерное правило [hidden], поэтому сокрытие задаётся здесь. */
+#ui-demo [hidden] {
+  display: none;
+}
+
+#ui-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+#ui-demo noscript p {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+#ui-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+#ui-demo button {
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-step-small);
+  cursor: pointer;
+}
+
+#ui-toggle button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* До: плотные строки одного размера и цвета, без заголовков групп */
+#ui-tasks li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-step-small);
+}
+
+#ui-tasks li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.task__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* После: заголовок группы, заметное название задачи, статус бейджем, приоритет и исполнитель приглушены */
+#ui-tasks.ui--after h4 {
+  margin: var(--space-4) var(--space-4) 0;
+}
+
+#ui-tasks.ui--after h4:first-child {
+  margin-top: var(--space-2);
+}
+
+#ui-tasks.ui--after li {
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-step-0);
+}
+
+#ui-tasks.ui--after .task__title {
+  font-weight: 600;
+}
+
+#ui-tasks.ui--after .task__meta {
+  font-size: var(--text-step-small);
+}
+
+#ui-tasks.ui--after .task__status {
+  padding-inline: var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+#ui-tasks.ui--after .task__priority,
+#ui-tasks.ui--after .task__assignee {
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,227 @@
+/* story: e01s01 — предпросмотры и черновики разделов: статичная картинка без интерактива */
+.hero__stage > * {
+  max-width: var(--content-half);
+}
+
+/* Метки: моноширинные подписи-инспекции */
+.label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-step-small);
+}
+
+.label--accent {
+  color: var(--color-accent);
+}
+
+/* Панель: глубина непрозрачными слоями (рамка, задник-пластина), без теней с прозрачностью.
+   Сама панель — контейнер: раскладка строк зависит от её ширины, а не от сцены или окна. */
+.panel {
+  container-type: inline-size;
+  margin-block: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  box-shadow:
+    var(--space-2) var(--space-2) 0 0 var(--color-surface-sunken),
+    var(--space-2) var(--space-2) 0 1px var(--color-border);
+}
+
+.panel__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background-color: var(--color-surface-raised);
+}
+
+.panel__title {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.panel__tag {
+  padding-inline: var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  color: var(--color-accent);
+}
+
+.panel__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1.1fr) minmax(min-content, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.service--attention {
+  background-color: var(--color-surface-raised);
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
+}
+
+.service__name,
+.service__role,
+.service__state {
+  font-size: var(--text-step-small);
+}
+
+.service__name,
+.service__state {
+  font-family: var(--font-mono);
+}
+
+.service__role,
+.service__state {
+  color: var(--color-text-muted);
+}
+
+.service__state::before {
+  content: "●";
+  margin-right: var(--space-2);
+}
+
+.service--attention .service__state {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.service--attention .service__state::before {
+  content: "▲";
+}
+
+.panel__details {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background-color: var(--color-surface-sunken);
+}
+
+.panel__heading {
+  margin-bottom: var(--space-3);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-step-small);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Узкая панель: имя и состояние в строку, роль переносится вниз */
+@container (width < 28rem) {
+  .service {
+    grid-template-columns: minmax(min-content, 1fr) auto;
+  }
+
+  .service__role {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Разделы-черновики */
+.section {
+  padding-block: var(--space-8);
+  border-top: 1px solid var(--color-border);
+}
+
+.section__head {
+  margin-bottom: var(--space-6);
+}
+
+.section h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-step-2);
+  line-height: var(--leading-tight);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.cards--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.card {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+}
+
+.card h3 {
+  margin: var(--space-2) 0;
+  font-size: var(--text-step-1);
+  line-height: var(--leading-tight);
+}
+
+.card__text {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+/* story: e01s02 — карточки направлений: список примеров задач */
+.card__list {
+  margin: var(--space-2) 0 var(--space-4);
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+/* Узкая карточка: подпись над текстом, иначе колонка подписи сжимает dd уже длинного слова */
+#directions .facts {
+  grid-template-columns: 1fr;
+}
+
+.steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.lead {
+  max-width: 48ch;
+  margin: 0;
+}
+
+@media (max-width: 59.99rem) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .cards--pair,
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}

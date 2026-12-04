@@ -3,64 +3,68 @@
 # sync-status-from-epics.sh (скрипт не запускался: он пишет в каталог
 # установки bigpowers, вне проекта). Статусы: backlog → failing → passing.
 development_status:
-  e01: backlog
-  e01s01: backlog
-  e01s02: backlog
-  e01s03: backlog
-  e01s04: backlog
-  e01s05: backlog
+  e01: passing
+  e01s01: passing
+  e01s02: passing
+  e01s03: passing
+  e01s04: passing
+  e01s05: passing
 
 epics:
   e01:
-    status: backlog
+    status: passing
     title: "Страница-визитка инженерной студии"
     wsjf: 3.8
     total_bcps: 23
 
 stories:
   e01s01:
-    status: backlog
+    status: passing
     title: "Каркас страницы, тема, шапка и первый экран"
     bcps: 5
     epic: e01
     tasks_total: 8
-    tasks_passing: 0
-    tasks_failing: 8
+    tasks_passing: 8
+    tasks_failing: 0
     risk_max: P1
   e01s02:
-    status: backlog
+    status: passing
     title: "Направления"
+    started_at: '2026-12-04T10:55:13Z'
     bcps: 3
     epic: e01
     tasks_total: 4
-    tasks_passing: 0
-    tasks_failing: 4
+    tasks_passing: 4
+    tasks_failing: 0
     risk_max: P1
   e01s03:
-    status: backlog
+    status: passing
     title: "Демо: панель Linux-инфраструктуры"
+    started_at: '2026-12-04T11:12:54Z'
     bcps: 5
     epic: e01
     tasks_total: 6
-    tasks_passing: 0
-    tasks_failing: 6
+    tasks_passing: 6
+    tasks_failing: 0
     risk_max: P1
   e01s04:
-    status: backlog
+    status: passing
     title: "Демо: UI до и после"
+    started_at: '2026-12-04T12:04:03Z'
     bcps: 4
     epic: e01
     tasks_total: 6
-    tasks_passing: 0
-    tasks_failing: 6
+    tasks_passing: 6
+    tasks_failing: 0
     risk_max: P1
   e01s05:
-    status: backlog
+    status: passing
     title: >-
       Порядок работы, контакт, режим без JavaScript, итоговые проверки
+    started_at: '2026-12-04T12:32:34Z'
     bcps: 6
     epic: e01
     tasks_total: 7
-    tasks_passing: 0
-    tasks_failing: 7
+    tasks_passing: 7
+    tasks_failing: 0
     risk_max: P1

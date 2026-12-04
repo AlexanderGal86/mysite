@@ -3,7 +3,7 @@
 # status: failing → passing только после exit 0 команды verify.
 story_id: e01s01
 title: "Каркас страницы, тема, шапка и первый экран"
-status: failing
+status: passing
 bcps: 5
 spec: e01s01-skeleton-theme-hero.md
 tasks:
@@ -14,7 +14,7 @@ tasks:
     verify: >-
       test "$(grep -c '"type": "module"' package.json)" -eq 1
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -26,7 +26,7 @@ tasks:
       и разделы directions, demos, process, contact
     verify: "node --test tests/structure.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -38,7 +38,7 @@ tasks:
       «Обсудить задачу» и «Посмотреть демо», схема из трёх шагов
     verify: "node --test tests/structure.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -49,7 +49,7 @@ tasks:
       и подключить стили; без альфа-канала в цветах текста и фона
     verify: "node --test tests/theme.test.js"
     risk: P3
-    status: failing
+    status: passing
     allure:
       severity: minor
       categories:
@@ -60,7 +60,7 @@ tasks:
       один h1, первый экран, ни одного http:// или https://
     verify: "node --test tests/structure.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -71,7 +71,7 @@ tasks:
       цвета без прозрачности
     verify: "node --test tests/theme.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -83,7 +83,7 @@ tasks:
       test -f README.md && grep -q 'python3 -m http.server'
       README.md && grep -q 'node --test' README.md
     risk: P3
-    status: failing
+    status: passing
     allure:
       severity: minor
       categories:
@@ -94,7 +94,7 @@ tasks:
       добавить команду в README.md и приложить вывод
     verify: "bash scripts/preflight.sh"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:

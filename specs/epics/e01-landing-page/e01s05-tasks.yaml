@@ -2,7 +2,7 @@
 # specs/epics/e01-landing-page/e01s05-tasks.yaml — written by plan-work.
 story_id: e01s05
 title: "Порядок работы, контакт, режим без JavaScript, итоговые проверки"
-status: failing
+status: passing
 bcps: 6
 spec: e01s05-process-contact-nojs-checks.md
 tasks:
@@ -12,7 +12,7 @@ tasks:
       и инструкциями, поддержка отдельно
     verify: "node --test tests/content.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -23,7 +23,7 @@ tasks:
       «Контакты будут добавлены перед публикацией»
     verify: "node --test tests/content.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -34,7 +34,7 @@ tasks:
       не зависит от JavaScript
     verify: "node --test tests/content.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -45,7 +45,7 @@ tasks:
       нет «Red Hat» и шаблонных контактов
     verify: "node --test tests/content.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -56,7 +56,7 @@ tasks:
       по WCAG без библиотек
     verify: "node --test tests/contrast.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -67,7 +67,7 @@ tasks:
       адресов и запросов
     verify: "node --test tests/no-external-resources.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -76,7 +76,7 @@ tasks:
     description: Обновить README.md, прогнать Preflight и браузерные сценарии
     verify: "bash scripts/preflight.sh"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:

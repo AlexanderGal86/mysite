@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Инженерная студия — современное ПО под задачи вашего бизнеса</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/sections.css">
+    <link rel="stylesheet" href="css/infra-demo.css">
+    <link rel="stylesheet" href="css/ui-demo.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <p class="brand">Инженерная студия</p>
+        <nav class="site-nav" aria-label="Основная навигация">
+          <ul>
+            <li><a href="#directions">Направления</a></li>
+            <li><a href="#demos">Демонстрации</a></li>
+            <li><a href="#process">Как работаем</a></li>
+            <li><a href="#contact">Контакт</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <canvas class="hero__backdrop" aria-hidden="true"></canvas>
+        <div class="hero__text">
+          <h1 class="hero__title" id="hero-title">Современное ПО под задачи вашего бизнеса</h1>
+          <p class="hero__subtitle">Адаптируем open-source проекты, разрабатываем приложения и создаём удобные интерфейсы для сложных систем</p>
+          <div class="hero__actions">
+            <a class="button button--primary" href="#contact">Обсудить задачу</a>
+            <a class="button button--secondary" href="#demos">Посмотреть демо</a>
+          </div>
+        </div>
+        <div class="hero__stage">
+          <div class="preview" role="img" aria-label="Демонстрация панели Linux-инфраструктуры на синтетических данных: четыре сервиса, три работают, один требует внимания. Данные вымышлены.">
+            <p class="label">3 из 4 работают · 1 требует внимания</p>
+            <div class="panel">
+              <div class="panel__bar">
+                <span class="panel__title">Инфраструктура</span>
+                <span class="panel__tag">Демонстрация · синтетические данные</span>
+              </div>
+              <ul class="panel__list">
+                <li class="service">
+                  <span class="service__name">reverse-proxy</span>
+                  <span class="service__state">работает</span>
+                </li>
+                <li class="service">
+                  <span class="service__name">app</span>
+                  <span class="service__state">работает</span>
+                </li>
+                <li class="service">
+                  <span class="service__name">db</span>
+                  <span class="service__state">работает</span>
+                </li>
+                <li class="service service--attention">
+                  <span class="service__name">backup</span>
+                  <span class="service__state">требует внимания</span>
+                </li>
+              </ul>
+            </div>
+            <p class="label">Данные вымышлены и ни к чему не подключены</p>
+          </div>
+          <ol class="scheme">
+            <li class="scheme__step">Технология</li>
+            <li class="scheme__step">Адаптация</li>
+            <li class="scheme__step">Рабочий инструмент</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="directions" class="section" aria-labelledby="directions-title">
+        <div class="container">
+          <div class="section__head">
+            <h2 id="directions-title">Направления</h2>
+            <p class="label">GitHub — источник технологий, а не гарантия качества: лицензию, зрелость и соответствие задаче проверяем до начала работ</p>
+          </div>
+          <div class="cards">
+            <article class="card">
+              <p class="label">01</p>
+              <h3>Адаптация open-source</h3>
+              <p class="card__text">Разворачиваем и настраиваем готовые проекты с GitHub под вашу систему.</p>
+              <ul class="card__list">
+                <li>Развернуть проект в вашей инфраструктуре и перенести данные</li>
+                <li>Настроить роли, доступы и интеграции с вашими системами</li>
+                <li>Обновить версию, сохранив настройки</li>
+              </ul>
+              <dl class="facts">
+                <dt>Результат</dt>
+                <dd>работающий сервис с файлами конфигурации и инструкцией по запуску, обновлению и восстановлению</dd>
+              </dl>
+            </article>
+            <article class="card">
+              <p class="label">02</p>
+              <h3>Заказная разработка</h3>
+              <p class="card__text">Пишем приложения, скрипты и интеграции там, где готовых проектов нет или они не подходят.</p>
+              <ul class="card__list">
+                <li>Скрипт, который собирает отчёт из данных нескольких систем</li>
+                <li>Обмен данными между двумя вашими системами по расписанию</li>
+                <li>Веб-приложение или утилита командной строки под ваш процесс</li>
+              </ul>
+              <dl class="facts">
+                <dt>Результат</dt>
+                <dd>работающая программа с исходным кодом, тестами и инструкцией по запуску</dd>
+              </dl>
+            </article>
+            <article class="card">
+              <p class="label">03</p>
+              <h3>Интерфейсы и панели управления</h3>
+              <p class="card__text">Перерабатываем интерфейсы и делаем панели управления для Linux-систем: упорядочиваем раскладку, состояние и события.</p>
+              <ul class="card__list">
+                <li>Разгрузить перегруженный экран: группировка, статусы, приоритеты</li>
+                <li>Панель состояния серверов: сервисы и события в одном месте</li>
+                <li>Сделать интерфейс доступным для клавиатуры и экранных дикторов</li>
+              </ul>
+              <dl class="facts">
+                <dt>Результат</dt>
+                <dd>переработанный интерфейс с исходным кодом и пояснением изменений</dd>
+              </dl>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- story: e01s01 — разделы с предпросмотрами-заглушками; наполняются историями e01s03–e01s05 -->
+      <section id="demos" class="section" aria-labelledby="demos-title">
+        <div class="container">
+          <div class="section__head">
+            <h2 id="demos-title">Демонстрации</h2>
+            <p class="label">Синтетические данные · демо ничего не выполняют и не сохраняют</p>
+          </div>
+          <div class="cards cards--pair">
+            <!-- story: e01s03 — управление скрыто в статике; js/infra-demo.js раскрывает его после отрисовки -->
+            <article class="card" id="infra-demo" aria-labelledby="infra-title">
+              <h3 id="infra-title">Панель Linux-инфраструктуры</h3>
+              <p class="label label--accent">Демонстрация · синтетические данные</p>
+              <p class="card__text">Четыре сервиса, фильтры по состоянию, счётчик и подробности по выбранному сервису.</p>
+              <div class="panel">
+                <div class="panel__bar">
+                  <span class="panel__title">Инфраструктура</span>
+                  <span class="panel__tag">Демонстрация · синтетические данные</span>
+                </div>
+                <noscript>
+                  <p class="label">Для фильтров, счётчика и подробностей нужен JavaScript.</p>
+                </noscript>
+                <div id="infra-ui" hidden>
+                  <div id="infra-filters" role="group" aria-label="Фильтр по состоянию">
+                    <button type="button" data-filter="all" aria-pressed="true">Все</button>
+                    <button type="button" data-filter="running" aria-pressed="false">Работают</button>
+                    <button type="button" data-filter="attention" aria-pressed="false">Требуют внимания</button>
+                  </div>
+                  <p id="infra-counter" class="label" role="status"></p>
+                  <div id="infra-services" role="group" aria-label="Сервисы"></div>
+                  <p id="infra-empty" class="card__text" hidden>Под выбранный фильтр не подошёл ни один сервис.</p>
+                  <div id="infra-details" class="panel__details"></div>
+                </div>
+              </div>
+              <p class="label">Данные вымышлены и ни к чему не подключены</p>
+            </article>
+            <!-- story: e01s04 — переключатель скрыт в статике; js/ui-demo.js раскрывает его после отрисовки -->
+            <article class="card" id="ui-demo" aria-labelledby="ui-title">
+              <h3 id="ui-title">UI до / после</h3>
+              <p class="label label--accent">Демонстрация · синтетические данные</p>
+              <p class="card__text">Один набор задач в двух представлениях: общий список и группировка по статусу.</p>
+              <div class="panel">
+                <div class="panel__bar">
+                  <span class="panel__title">Задачи</span>
+                  <span class="panel__tag">Демонстрация · синтетические данные</span>
+                </div>
+                <noscript>
+                  <p class="label">Для переключения представлений нужен JavaScript.</p>
+                </noscript>
+                <div id="ui-body" hidden>
+                  <div id="ui-toggle" role="group" aria-label="Представление задач">
+                    <button type="button" data-view="before" aria-pressed="true">До</button>
+                    <button type="button" data-view="after" aria-pressed="false">После</button>
+                  </div>
+                  <p id="ui-caption" class="label"></p>
+                  <div id="ui-tasks"></div>
+                </div>
+              </div>
+              <p class="label">Данные вымышлены и ни к чему не подключены</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="process" class="section" aria-labelledby="process-title">
+        <div class="container">
+          <div class="section__head">
+            <h2 id="process-title">Как работаем</h2>
+            <p class="label">Передаём результат с исходниками и инструкциями · условия поддержки согласуем отдельно</p>
+          </div>
+          <ol class="steps">
+            <li>Обсуждаем задачу и текущую систему</li>
+            <li>Оцениваем подход и ограничения</li>
+            <li>Согласуем объём работ</li>
+            <li>Реализуем и передаём результат</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="contact" class="section" aria-labelledby="contact-title">
+        <div class="container">
+          <div class="section__head">
+            <h2 id="contact-title">Контакт</h2>
+            <p class="label">Контакты будут добавлены перед публикацией</p>
+          </div>
+          <p class="lead">Начните с описания задачи, текущей системы и желаемого улучшения.</p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="js/infra-demo.js"></script>
+    <script type="module" src="js/ui-demo.js"></script>
+    <script type="module" src="js/hero-backdrop.js"></script>
+  </body>
+</html>

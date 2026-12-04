@@ -1,0 +1,67 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../css/theme.css', import.meta.url), 'utf8');
+
+const REQUIRED_VARIABLES = [
+  '--color-bg',
+  '--color-surface',
+  '--color-border',
+  '--color-text',
+  '--color-text-muted',
+  '--color-accent',
+  '--color-accent-ink',
+  '--color-hero-bg',
+  '--space-1',
+  '--space-4',
+  '--space-7',
+  '--text-step-0',
+  '--text-step-1',
+  '--text-step-2',
+  '--text-step-3',
+];
+
+// Только #rrggbb: у шестизначного hex не может быть альфа-канала.
+const OPAQUE_COLOR = /^#[0-9a-f]{6}$/u;
+
+function themeVariables(css) {
+  return [...css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/gu)].map(([, name, value]) => [
+    name,
+    value.trim(),
+  ]);
+}
+
+describe('story: e01s01 — тема css/theme.css', () => {
+  test('стили подключены ссылкой css/theme.css', () => {
+    assert.match(html, /<link\s+rel="stylesheet"\s+href="css\/theme\.css"\s*>/u);
+  });
+
+  test('переменные цветов, отступов и размеров объявлены в :root', () => {
+    const rootBlock = theme.match(/:root\s*\{([\s\S]*?)\}/u)?.[1];
+    assert.ok(rootBlock, 'нет блока :root');
+    const declared = new Map(themeVariables(rootBlock));
+    for (const name of REQUIRED_VARIABLES) {
+      assert.ok(declared.has(name), `в :root нет ${name}`);
+    }
+  });
+
+  test('цвета темы заданы непрозрачным hex без альфа-канала', () => {
+    const colors = themeVariables(theme).filter(([name]) => name.startsWith('--color-'));
+    assert.ok(colors.length >= 8);
+    for (const [name, value] of colors) {
+      assert.match(value, OPAQUE_COLOR, `${name}: ${value} — ожидался #rrggbb`);
+    }
+  });
+
+  test('в стилях нет прозрачности и внешних ресурсов', () => {
+    assert.doesNotMatch(theme, /rgba?\(|hsla?\(|transparent/iu);
+    assert.doesNotMatch(theme, /https?:\/\/|@import/u);
+  });
+
+  test('вертикальная схема зависит от ширины сцены: @container + container-type', () => {
+    assert.match(theme, /@container \(width < 36rem\)/u);
+    assert.match(theme, /\.hero__stage \{[^}]*container-type: inline-size/u);
+  });
+});

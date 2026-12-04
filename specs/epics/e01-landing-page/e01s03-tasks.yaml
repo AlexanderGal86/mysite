@@ -2,7 +2,7 @@
 # specs/epics/e01-landing-page/e01s03-tasks.yaml — written by plan-work.
 story_id: e01s03
 title: "Демо: панель Linux-инфраструктуры"
-status: failing
+status: passing
 bcps: 5
 spec: e01s03-infra-panel-demo.md
 tasks:
@@ -14,7 +14,7 @@ tasks:
       node --check js/data/infra-data.js
       && node --test tests/infra-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -27,7 +27,7 @@ tasks:
       node --check js/infra-logic.js
       && node --test tests/infra-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -38,7 +38,7 @@ tasks:
       пустой результат, форма данных
     verify: "node --test tests/infra-logic.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -53,7 +53,7 @@ tasks:
       && grep -q 'id="infra-details"' index.html
       && grep -q 'aria-pressed' index.html
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -67,7 +67,7 @@ tasks:
       node --check js/infra-demo.js
       && node --test tests/infra-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -76,7 +76,7 @@ tasks:
     description: Прогнать полный Preflight и приложить вывод
     verify: "bash scripts/preflight.sh"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:

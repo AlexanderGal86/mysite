@@ -2,7 +2,7 @@
 # specs/epics/e01-landing-page/e01s02-tasks.yaml — written by plan-work.
 story_id: e01s02
 title: "Направления"
-status: failing
+status: passing
 bcps: 3
 spec: e01s02-directions.md
 tasks:
@@ -13,7 +13,7 @@ tasks:
       интерфейсы и инфраструктура
     verify: "node --test tests/directions.test.js"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -24,7 +24,7 @@ tasks:
       для клиента
     verify: "test \"$(grep -c 'Результат' index.html)\" -eq 3"
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -36,7 +36,7 @@ tasks:
     verify: >-
       grep -q 'лицензи' index.html && grep -q 'зрелост' index.html
     risk: P3
-    status: failing
+    status: passing
     allure:
       severity: minor
       categories:
@@ -47,7 +47,7 @@ tasks:
       иерархия заголовков, нет «Red Hat»
     verify: "node --test tests/directions.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:

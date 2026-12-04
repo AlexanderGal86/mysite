@@ -1,8 +1,8 @@
 ---
 # specs/state.yaml — сессионная кабина (session-state).
 # Статусы историй живут только в execution-status.yaml.
-active_flow: planning
-active_epic_id: e01
+active_flow: null
+active_epic_id: null
 active_story_id: null
 active_bug_id: null
 release:
@@ -11,9 +11,9 @@ release:
   last_publish: null
   ci_verified: false
 epic_cycle:
-  current_step: plan-work
-  next_skill: kickoff-branch
-  story_bcps: null
+  current_step: null
+  next_skill: null
+  story_bcps: 6
   completed_steps:
     - survey-context
     - seed-conventions
@@ -23,6 +23,8 @@ epic_cycle:
     - plan-release
     - slice-tasks
     - plan-work
+    - develop-tdd
+    - verify-work
   audit_result: >-
     READY: четыре замечания закрыты, команды независимо повторены.
     См. specs/PLAN-AUDIT_LATEST.md.
@@ -30,28 +32,35 @@ bug_cycle:
   current_step: null
   completed_steps: []
 metrics:
-  story_start: null
-  story_end: null
+  story_start: '2026-12-04T12:32:34Z'
+  story_end: '2026-12-04T13:00:06Z'
 git:
-  branch: docs/landing-note
-  hash: 4c57028
+  branch: feat/landing-hero
+  hash: 6df1491
   pushed: true
 vcs:
   kind: git
 workflow_mode: solo-git
 handoff:
-  last_step_completed: audit-plan
+  last_step_completed: verify-work
   open_decisions:
-    - "Финальное название студии и контакты — до публикации"
+    - >-
+      Итоговое название студии, реальные контакты и отдельное решение
+      о публикации
   required_reading:
     - PLAN.md
     - specs/PLAN-AUDIT_LATEST.md
     - AGENTS.md
     - specs/epics/e01-landing-page/epic.yaml
-  next_skill: kickoff-branch
+    - specs/verifications/e01s01.md
+    - specs/verifications/e01s02.md
+    - specs/verifications/e01s03.md
+    - specs/verifications/e01s04.md
+    - specs/verifications/e01s05.md
+  next_skill: null
   context: >-
-    Повторный аудит 2026-12-04 разрешил bootstrap e01s01.
-    План в docs/landing-note; после слияния начать от чистого main.
-    Порядок: e01s01 → согласование владельцем (HARD GATE G1) → e01s02–e01s05.
-    Код пишет worker на openai-codex/gpt-6.2-sol. Проверяет и коммитит
-    родительская сессия.
+    Все пять историй прошли технические проверки. Независимый прогон
+    на 6ceec1f подтвердил 59 тестов, Chrome и Firefox с JavaScript и без него.
+    Владелец подтвердил приёмку LAN-версии 2026-12-04.
+    Локальный этап завершён. Публичной публикации не было;
+    ветка feat/landing-hero не слита в main.

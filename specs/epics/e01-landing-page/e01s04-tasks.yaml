@@ -2,7 +2,7 @@
 # specs/epics/e01-landing-page/e01s04-tasks.yaml — written by plan-work.
 story_id: e01s04
 title: "Демо: UI до и после"
-status: failing
+status: passing
 bcps: 4
 spec: e01s04-ui-before-after-demo.md
 tasks:
@@ -14,7 +14,7 @@ tasks:
       node --check js/data/tasks-data.js
       && node --test tests/ui-demo-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -27,7 +27,7 @@ tasks:
       node --check js/ui-demo-logic.js
       && node --test tests/ui-demo-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -38,7 +38,7 @@ tasks:
       неизменность данных, одинаковые id задач
     verify: "node --test tests/ui-demo-logic.test.js"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -52,7 +52,7 @@ tasks:
       && grep -q 'id="ui-toggle"' index.html
       && grep -q 'aria-pressed' index.html
     risk: P2
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories:
@@ -64,7 +64,7 @@ tasks:
       node --check js/ui-demo.js
       && node --test tests/ui-demo-logic.test.js
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:
@@ -73,7 +73,7 @@ tasks:
     description: Прогнать полный Preflight и приложить вывод
     verify: "bash scripts/preflight.sh"
     risk: P1
-    status: failing
+    status: passing
     allure:
       severity: high
       categories:

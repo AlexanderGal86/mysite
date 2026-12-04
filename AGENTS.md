@@ -11,7 +11,7 @@ Read CONVENTIONS.md before any GitHub or git operation.
 
 <!-- BEGIN bigpowers:learned-preferences -->
 ## Learned User Preferences
-- Код сайта пишет субагент `worker` на модели `openai-codex/gpt-6.2-sol`; родительская сессия планирует, проверяет и коммитит (решение владельца, 2026-12-03).
+- Код сайта пишет субагент `worker` на модели `zai/glm-5.4`; родительская сессия планирует, проверяет и коммитит (решение владельца, 2026-12-04).
 
 ## Workspace Facts
 - Node.js v24.16.0, Python 3.10.12; браузеры через глобальный `playwright-cli` (Firefox 155, Chrome 154); `file:` URL заблокирован — нужен локальный HTTP-сервер.

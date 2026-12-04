@@ -1,0 +1,329 @@
+/* story: e01s01 — тема (цвета, отступы, размеры), затем правила каркаса. */
+:root {
+  color-scheme: dark;
+
+  /* Цвета — только #rrggbb: без альфа-канала, чтобы контраст считался по переменным. */
+  --color-bg: #15181d;
+  --color-surface: #1d2127;
+  --color-surface-raised: #262c34;
+  --color-surface-sunken: #191d23;
+  --color-border: #343b45;
+  --color-border-control: #66717e;
+  --color-text: #eef1f5;
+  --color-text-muted: #a7b0bd;
+  --color-accent: #2fd3bd;
+  --color-accent-ink: #0b1514;
+  --color-hero-bg: #0b0b0e;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+  --space-11: 12rem;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --text-step-small: 0.875rem;
+  --text-step-0: 1rem;
+  --text-step-1: 1.25rem;
+  --text-step-2: 1.5rem;
+  --text-step-3: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
+  --leading-tight: 1.1;
+  --leading-body: 1.6;
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.08em;
+  --content-width: 75rem;
+  --content-half: calc((var(--content-width) - var(--space-7)) / 2);
+  --gutter: 1.25rem;
+  --radius: 0.5rem;
+  --control-height: 2.75rem;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --duration-fast: 150ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-step-0);
+  line-height: var(--leading-body);
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+.container {
+  width: 100%;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Шапка */
+.site-header {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header .container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-4);
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.site-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-nav a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+
+/* Первый экран: текст в контейнере, сцена до правого края; фон — дуга-«солнце» на canvas под содержимым; --edge повторяет отступ .container */
+main {
+  container-type: inline-size;
+}
+
+.hero {
+  --edge: max(var(--gutter), calc((100cqw - var(--content-width)) / 2));
+  position: relative;
+  background-color: var(--color-hero-bg);
+  display: grid;
+  grid-template-columns: var(--edge) minmax(0, 1fr) var(--space-7) minmax(0, 1.25fr) var(--edge);
+  grid-template-areas: ". text . stage .";
+}
+
+/* Холст низкого разрешения растягивается на весь герой: пиксели не сглаживаются, указатель проходит сквозь */
+.hero__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.hero__text {
+  grid-area: text;
+  position: relative;
+  z-index: 1;
+  padding-block: var(--space-9) var(--space-8);
+}
+
+.hero__title {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-step-3);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+.hero__subtitle {
+  max-width: 36ch;
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-step-1);
+  color: var(--color-text-muted);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--space-5);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out, color var(--duration-fast) ease-out;
+}
+
+.button--primary {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.button--primary:hover {
+  border-color: var(--color-text);
+  background-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.button--secondary {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+.button--secondary:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* Сцена стоит прямо на фоне героя; отступ снизу оставляет дугу-«солнце» под схемой, margin-right выносит сцену до края окна */
+.hero__stage {
+  grid-area: stage;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  gap: var(--space-6);
+  margin-right: calc(-1 * var(--edge));
+  padding: var(--space-7) var(--edge) var(--space-10) var(--space-6);
+  container-type: inline-size;
+}
+
+/* Нумерованная рейка (схема героя и шаги процесса): тонкая линия сверху, номер моноширинным */
+.scheme, .steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+  counter-reset: step;
+  color: var(--color-text-muted);
+  font-size: var(--text-step-small);
+}
+
+.scheme > li::before, .steps > li::before {
+  counter-increment: step;
+  content: "0" counter(step);
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Плашка под меткой сцены: непрозрачная, как у схемы, чтобы строка читалась на свечении */
+.hero__stage > .preview > .label:last-child {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background-color: var(--color-hero-bg);
+}
+
+/* Схема героя стоит в зоне свечения: непрозрачная плашка того же тона, что фон, чтобы строки читались на любом кадре */
+.hero__stage .scheme {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-hero-bg);
+}
+
+/* Схема — тихая опора предложения; стрелка вынесена из потока, чтобы названию хватало ширины */
+.scheme {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.scheme__step {
+  position: relative;
+  padding-right: var(--space-4);
+}
+
+.scheme__step:last-child {
+  padding-right: 0;
+  color: var(--color-accent);
+}
+
+.scheme__step:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--text-step-1);
+  line-height: 1;
+}
+
+@media (max-width: 59.99rem) {
+  .hero {
+    grid-template-columns: var(--edge) minmax(0, 1fr) var(--edge);
+    grid-template-areas: ". text ." "stage stage stage";
+    row-gap: var(--space-7);
+  }
+
+  .hero__text {
+    padding-block: var(--space-8) 0;
+  }
+
+  .hero__stage {
+    margin-right: 0;
+    padding-inline: var(--edge);
+    padding-block-end: var(--space-11);
+  }
+}
+
+/* Узкая сцена: схема вертикальная (контейнер, а не вьюпорт — ширина сцены зависит от раскладки) */
+@container (width < 36rem) {
+  .scheme {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .scheme__step:not(:last-child)::after {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .button, *, *::before, *::after {
+    transition: none;
+    animation: none;
+  }
+}
