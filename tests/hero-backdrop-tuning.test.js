@@ -137,18 +137,26 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(stars >= 900 && stars <= 1400, `звёзд в чистом небе не вдвое меньше прежнего: ${stars}`);
   });
 
-  test('звёзды — спрайты 3×3 при scale 1: детерминированные, без одиночных пикселей', () => {
-    assert.match(fieldSource, /const STAR_DIAMETER = 3;/u);
+  test('звёзды — спрайты 2×2 при scale 1: детерминированные, без одиночных пикселей', () => {
+    assert.match(fieldSource, /const STAR_DIAMETER = 2;/u);
+    assert.match(fieldSource, /function starSize\(scale\)/u);
     assert.match(fieldSource, /shadePixel\(px, py, field, field\.stars\[i\] \/ 255/u);
     assert.match(fieldSource, /skyTone\(field\.stars\[y \* field\.width \+ x\] \/ 255\);/u);
     const { field, image } = renderField(400, 400, { scale: 1, seed: 7 });
     const blobs = starBlobs(image, { x0: 0, y0: 0, x1: 390, y1: 60 });
     assert.ok(blobs.length >= 200 && blobs.length <= 360, `звёзд в полосе неба слишком мало или много: ${blobs.length}`);
-    assert.ok(blobs.every((blob) => blob.width === 3 && blob.height === 3 && blob.count === 9), `звёзды не спрайты 3×3: ${JSON.stringify(blobs.find((b) => b.width !== 3 || b.height !== 3 || b.count !== 9))}`);
+    assert.ok(blobs.every((blob) => blob.width === 2 && blob.height === 2 && blob.width * blob.height === 4 && blob.count === 4), `звёзды не спрайты 2×2 площадью 4: ${JSON.stringify(blobs.find((b) => b.width !== 2 || b.height !== 2 || b.count !== 4))}`);
     const repeat = renderField(400, 400, { scale: 1, seed: 7 });
     const other = renderField(400, 400, { scale: 1, seed: 8 });
     assert.deepEqual([...field.stars], [...repeat.field.stars], 'звёзды не детерминированы по seed');
     assert.notDeepEqual([...field.stars], [...other.field.stars], 'другой seed не меняет звёзды');
+  });
+
+  test('спрайты звёзд масштабируются: 4×4 при scale 2 (~2 CSS px)', () => {
+    const { image } = renderField(800, 800, { scale: 2, seed: 7 });
+    const blobs = starBlobs(image, { x0: 0, y0: 0, x1: 784, y1: 119 });
+    assert.ok(blobs.length >= 200 && blobs.length <= 360, `звёзд при scale 2 слишком мало или много: ${blobs.length}`);
+    assert.ok(blobs.every((blob) => blob.width === 4 && blob.height === 4 && blob.count === 16), `звёзды не спрайты 4×4 при scale 2: ${JSON.stringify(blobs.find((b) => b.width !== 4 || b.height !== 4 || b.count !== 16))}`);
   });
 
   test('спрайты звёзд не появляются под тихими зонами и плашками, вне масок звёзды есть', () => {
