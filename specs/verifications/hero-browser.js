@@ -90,18 +90,30 @@ export default async (page) => {
     const backdrop = await page.locator('.hero__backdrop').evaluate((canvas) => {
       const css = getComputedStyle(canvas);
       const box = canvas.getBoundingClientRect();
-      const hero = canvas.parentElement.getBoundingClientRect();
+      const parent = canvas.parentElement;
+      const heroBox = parent.getBoundingClientRect();
+      const snow = parent.querySelector('.hero__snow');
+      const snowCss = getComputedStyle(snow);
+      const snowBox = snow.getBoundingClientRect();
+      const covers = (rect, hero) => [rect.left - hero.left, rect.top - hero.top, rect.width - hero.width, rect.height - hero.height].every((delta) => Math.abs(delta) < 1);
       return {
-        first: canvas === canvas.parentElement.firstElementChild,
+        first: canvas === parent.firstElementChild,
+        snowLast: snow === parent.lastElementChild,
         width: canvas.width, height: canvas.height, cssWidth: box.width, cssHeight: box.height,
-        covers: [box.left - hero.left, box.top - hero.top, box.width - hero.width, box.height - hero.height].every((delta) => Math.abs(delta) < 1),
+        covers: covers(box, heroBox),
         ariaHidden: canvas.getAttribute('aria-hidden'), pointer: css.pointerEvents, position: css.position, zIndex: css.zIndex, rendering: css.imageRendering,
-        heroPosition: getComputedStyle(canvas.parentElement).position, heroBackground: getComputedStyle(canvas.parentElement).backgroundColor,
-        contentZ: [...document.querySelectorAll('.hero__text, .hero__stage')].map((element) => getComputedStyle(element).zIndex),
+        snowWidth: snow.width, snowHeight: snow.height, snowCssWidth: snowBox.width, snowCssHeight: snowBox.height,
+        snowCovers: covers(snowBox, heroBox),
+        snowAriaHidden: snow.getAttribute('aria-hidden'), snowPointer: snowCss.pointerEvents, snowPosition: snowCss.position, snowZIndex: snowCss.zIndex, snowRendering: snowCss.imageRendering, snowBackground: snowCss.backgroundColor,
+        heroPosition: getComputedStyle(parent).position, heroBackground: getComputedStyle(parent).backgroundColor,
+        contentZ: [...parent.querySelectorAll('.hero__text, .hero__stage')].map((element) => getComputedStyle(element).zIndex),
       };
     });
     check(backdrop.first && backdrop.covers && backdrop.ariaHidden === 'true' && backdrop.pointer === 'none' && backdrop.position === 'absolute' && backdrop.zIndex === '0' && backdrop.rendering === 'pixelated' && backdrop.heroPosition === 'relative' && backdrop.heroBackground !== 'rgba(0, 0, 0, 0)' && backdrop.contentZ.every((z) => z === '1'), `${browser} ${width}px backdrop: ${JSON.stringify(backdrop)}`);
-    check(backdrop.width > 0 && backdrop.height > 0 && backdrop.width >= backdrop.cssWidth / 2 - 1 && backdrop.width <= backdrop.cssWidth * 2 + 1 && backdrop.height >= backdrop.cssHeight / 2 - 1 && backdrop.height <= backdrop.cssHeight * 2 + 1 && backdrop.width * backdrop.height <= 4400000 * 1.01, `${browser} ${width}px backdrop size: ${backdrop.width}×${backdrop.height} for ${backdrop.cssWidth}×${backdrop.cssHeight}`);
+    check(backdrop.snowLast && backdrop.snowCovers && backdrop.snowAriaHidden === 'true' && backdrop.snowPointer === 'none' && backdrop.snowPosition === 'absolute' && backdrop.snowZIndex === '2' && backdrop.snowRendering === 'pixelated' && backdrop.snowBackground === 'rgba(0, 0, 0, 0)' && backdrop.contentZ.every((z) => Number(backdrop.snowZIndex) > Number(z)), `${browser} ${width}px snow layer: ${JSON.stringify(backdrop)}`);
+    const sizes = [[backdrop.width, backdrop.height, backdrop.cssWidth, backdrop.cssHeight], [backdrop.snowWidth, backdrop.snowHeight, backdrop.snowCssWidth, backdrop.snowCssHeight]];
+    check(sizes.every(([canvasWidth, canvasHeight, cssWidth, cssHeight]) => canvasWidth > 0 && canvasHeight > 0 && canvasWidth >= cssWidth / 2 - 1 && canvasWidth <= cssWidth * 2 + 1 && canvasHeight >= cssHeight / 2 - 1 && canvasHeight <= cssHeight * 2 + 1 && canvasWidth * canvasHeight <= 4400000 * 1.01), `${browser} ${width}px canvas sizes: ${JSON.stringify(sizes)}`);
+    check(backdrop.snowWidth === backdrop.width && backdrop.snowHeight === backdrop.height, `${browser} ${width}px canvas size mismatch: ${backdrop.width}×${backdrop.height} vs ${backdrop.snowWidth}×${backdrop.snowHeight}`);
     // Текст прямо на холсте — заголовок, его акцентная строка и подзаголовок (их пиксели проверяются выше); всё остальное в герое — на непрозрачных плашках.
     for (const element of await page.locator('.hero__title, .hero__accent, .hero__subtitle').all()) {
       if (await element.isVisible()) await backdropContrast(element, `default ${width}px`);
@@ -181,8 +193,8 @@ export default async (page) => {
   }));
   check(motion.media && motion.scroll === 'auto' && motion.durations.length === 2 && motion.durations.every(list => list.split(',').every(duration => parseFloat(duration) === 0)), `reduced motion failed: ${JSON.stringify(motion)}`);
   // Движение и заморозка проверяются по реально нарисованным пикселям canvas, а не по счётчику rAF.
-  const canvasMotion = (duration) => page.evaluate(async (ms) => {
-    const canvas = document.querySelector('.hero__backdrop');
+  const canvasMotion = (selector, duration) => page.evaluate(async ({ selector, ms }) => {
+    const canvas = document.querySelector(selector);
     const ctx = canvas.getContext('2d');
     const grab = () => Uint8Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
     const a = grab();
@@ -192,25 +204,41 @@ export default async (page) => {
     let vanished = 0;
     let changed = 0;
     for (let i = 0; i < a.length; i += 4) {
-      const la = a[i] + a[i + 1] + a[i + 2];
-      const lb = b[i] + b[i + 1] + b[i + 2];
+      const la = (a[i] + a[i + 1] + a[i + 2]) * a[i + 3] / 255;
+      const lb = (b[i] + b[i + 1] + b[i + 2]) * b[i + 3] / 255;
       if (lb - la > 60) appeared += 1;
       if (la - lb > 60) vanished += 1;
       if (Math.abs(la - lb) > 12) changed += 1;
     }
     return {appeared, vanished, changed};
-  }, duration);
-  const frozenStill = await canvasMotion(400);
-  check(frozenStill.changed === 0, `backdrop must be frozen under reduced motion: ${frozenStill.changed} pixels changed`);
+  }, { selector, ms: duration });
+  const frozenBackdrop = await canvasMotion('.hero__backdrop', 400);
+  const frozenSnow = await canvasMotion('.hero__snow', 400);
+  check(frozenBackdrop.changed === 0 && frozenSnow.changed === 0, `layers must be frozen under reduced motion: ${JSON.stringify({frozenBackdrop, frozenSnow})}`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForTimeout(600);
-  // Заметное движение, а не только пульсация: между кадрами в 400 мс пиксели появляются и исчезают (искры, лучи).
-  const canvasDiff = await canvasMotion(400);
-  check(canvasDiff.appeared >= 5 && canvasDiff.vanished >= 5, `backdrop shows no visible motion: ${JSON.stringify(canvasDiff)}`);
+  // Заметное движение: гало меняет пиксели базы, снежинки появляются и исчезают на прозрачном верхнем слое.
+  const backdropDiff = await canvasMotion('.hero__backdrop', 400);
+  const snowDiff = await canvasMotion('.hero__snow', 400);
+  check(backdropDiff.changed >= 50, `backdrop shows no visible glow motion: ${JSON.stringify(backdropDiff)}`);
+  check(snowDiff.appeared >= 5 && snowDiff.vanished >= 5, `snow layer shows no visible motion: ${JSON.stringify(snowDiff)}`);
+  const snowPixels = await page.evaluate(() => {
+    const canvas = document.querySelector('.hero__snow');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let transparent = 0;
+    let visible = 0;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] === 0) transparent += 1;
+      else visible += 1;
+    }
+    return {transparent, visible, total: data.length / 4};
+  });
+  check(snowPixels.transparent > snowPixels.total * 0.95 && snowPixels.visible > 10, `snow layer must be mostly transparent with visible flakes: ${JSON.stringify(snowPixels)}`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(300);
-  const frozen = await canvasMotion(400);
-  check(frozen.changed === 0, `backdrop must be frozen under reduced motion: ${frozen.changed} pixels changed`);
+  const frozenAfter = await canvasMotion('.hero__backdrop', 400);
+  const frozenSnowAfter = await canvasMotion('.hero__snow', 400);
+  check(frozenAfter.changed === 0 && frozenSnowAfter.changed === 0, `layers must be frozen under reduced motion: ${JSON.stringify({frozenAfter, frozenSnowAfter})}`);
   await page.mouse.move(0, 0);
   for (const element of await page.locator('.brand, h1, h2, h3, .hero__subtitle, .scheme__step, .label, .panel__title, .panel__tag, .service span, .facts dt, .facts dd, .infra__events li, .card__text, .card__list li, .steps li, .lead').all()) {
     if (await element.isVisible()) textContrast(await measure(element), 'default');
@@ -366,7 +394,7 @@ export default async (page) => {
   await page.reload();
   await before.waitFor({state: 'visible', timeout: 2500});
   check(JSON.stringify(await uiState('before', [])) === JSON.stringify(flat), 'UI did not reset to before on reload');
-  const assets = ['/', '/css/theme.css', '/css/hero.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js', '/js/hero-backdrop-geometry.js', '/js/hero-backdrop-field.js'];
+  const assets = ['/', '/css/theme.css', '/css/hero.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js', '/js/hero-backdrop-geometry.js', '/js/hero-backdrop-field.js', '/js/hero-backdrop-snow.js'];
   check(bad.length === 0, `console or resource problems: ${JSON.stringify(bad)}`);
   check(seen.size === assets.length && assets.every(path => seen.has(path)), `unexpected requests: ${JSON.stringify([...seen])}`);
   return {browser, widths, tabStops: tabOrder.length, requests: [...seen], checks: 'anchors, keyboard, hover, motion, layout, backdrop, Linux filtering/selection, UI view/grouping/reset, console/network', minText: Math.min(...samples.filter(x => ['default', 'hover', 'focus', 'selected', 'selected hover'].includes(x.state) && x.text !== 'Схема: стрелки').map(x => x.ratio)), samples};

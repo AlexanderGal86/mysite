@@ -1,8 +1,9 @@
-// Фон первого экрана: публичный API чистых модулей и DOM-монтирование canvas героя.
+// Фон первого экрана: публичный API чистых модулей и DOM-монтирование двух canvas героя.
 import { MAX_PIXELS, COLOR, arcGeometry, backdropSize, ditherCell, shouldAnimate } from './hero-backdrop-geometry.js';
-import { createBackdrop, paintBackdrop, sparkPosition } from './hero-backdrop-field.js';
+import { createBackdrop, paintBackdrop } from './hero-backdrop-field.js';
+import { createSnowField, paintSnow, sparkPosition } from './hero-backdrop-snow.js';
 
-export { MAX_PIXELS, COLOR, arcGeometry, backdropSize, createBackdrop, ditherCell, paintBackdrop, shouldAnimate, sparkPosition };
+export { MAX_PIXELS, COLOR, arcGeometry, backdropSize, createBackdrop, createSnowField, ditherCell, paintBackdrop, paintSnow, shouldAnimate, sparkPosition };
 
 const FRAME_INTERVAL = 1000 / 30;
 
@@ -18,7 +19,7 @@ function zonesFor(selector, origin) {
   });
 }
 
-// Плашки сцены героя: панель, схема и подписи на непрозрачных плашках — без звёзд, plum и искр.
+// Плашки сцены героя: панель, схема и подписи на непрозрачных плашках — без звёзд и plum на базовом слое.
 function plateZones(origin) {
   return zonesFor('.hero__stage .panel, .hero__stage .scheme, .hero__stage .preview > .label', origin);
 }
@@ -28,64 +29,76 @@ function quietZones(origin) {
   return zonesFor('.hero__title, .hero__subtitle, .hero__actions', origin);
 }
 
-function createBackdropState(canvas) {
+function createLayerState(backdrop, snow) {
   return {
-    context: canvas.getContext('2d', { alpha: false }),
+    backdrop,
+    snow,
+    context: backdrop.getContext('2d', { alpha: false }),
+    snowContext: snow.getContext('2d'),
     startedAt: performance.now(),
     field: null,
+    snowField: null,
     image: null,
+    snowImage: null,
     lastPaint: -Infinity,
     resizeTimer: 0,
   };
 }
 
-function drawBackdrop(state, time) {
+function drawLayers(state, time) {
   paintBackdrop(state.image, state.field, time);
   state.context.putImageData(state.image, 0, 0);
+  paintSnow(state.snowImage, state.snowField, time);
+  state.snowContext.putImageData(state.snowImage, 0, 0);
 }
 
-function renderBackdrop(canvas, state) {
-  const box = canvas.getBoundingClientRect();
+function renderLayers(state) {
+  const box = state.backdrop.getBoundingClientRect();
   const size = backdropSize(box.width, box.height, window.devicePixelRatio);
-  canvas.width = size.width;
-  canvas.height = size.height;
+  state.backdrop.width = size.width;
+  state.backdrop.height = size.height;
+  state.snow.width = size.width;
+  state.snow.height = size.height;
   state.field = createBackdrop(size.width, size.height, { scale: size.scale, quiet: quietZones(box), plates: plateZones(box) });
+  state.snowField = createSnowField(size.width, size.height, { scale: size.scale });
   state.image = state.context.createImageData(size.width, size.height);
-  drawBackdrop(state, performance.now() - state.startedAt);
+  state.snowImage = state.snowContext.createImageData(size.width, size.height);
+  drawLayers(state, performance.now() - state.startedAt);
 }
 
-function stepBackdrop(state, now) {
+function stepLayers(state, now) {
   if (now - state.lastPaint < FRAME_INTERVAL) return;
   state.lastPaint = now;
-  drawBackdrop(state, now - state.startedAt);
+  drawLayers(state, now - state.startedAt);
 }
 
-function scheduleResize(canvas, state) {
+function scheduleResize(state) {
   clearTimeout(state.resizeTimer);
-  state.resizeTimer = setTimeout(() => renderBackdrop(canvas, state), 150);
+  state.resizeTimer = setTimeout(() => renderLayers(state), 150);
 }
 
-// DOM-часть: буфер строится один раз на размер, кадры — через rAF не чаще 30 в секунду,
-// при prefers-reduced-motion остаётся один статичный кадр без цикла.
-function mountBackdrop(canvas) {
+// DOM-часть: буферы строятся один раз на размер, кадры — через rAF не чаще 30 в секунду,
+// при prefers-reduced-motion остаётся один статичный кадр обоих слоёв без цикла.
+function mountBackdrop(backdrop, snow) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const state = createBackdropState(canvas);
+  const state = createLayerState(backdrop, snow);
   let handle = 0;
   function tick(now) {
     handle = window.requestAnimationFrame(tick);
-    stepBackdrop(state, now);
+    stepLayers(state, now);
   }
-  function render() { renderBackdrop(canvas, state); }
+  function render() { renderLayers(state); }
   function syncMotion() {
     window.cancelAnimationFrame(handle);
     handle = 0;
     if (shouldAnimate(motion.matches)) handle = window.requestAnimationFrame(tick);
   }
   motion.addEventListener('change', syncMotion);
-  window.addEventListener('resize', () => scheduleResize(canvas, state));
+  window.addEventListener('resize', () => scheduleResize(state));
   render();
   syncMotion();
 }
 
-const canvas = typeof document === 'undefined' ? null : document.querySelector('.hero__backdrop');
-if (canvas) mountBackdrop(canvas);
+const backdrop = typeof document === 'undefined' ? null : document.querySelector('.hero__backdrop');
+const snow = typeof document === 'undefined' ? null : document.querySelector('.hero__snow');
+if (backdrop && snow) mountBackdrop(backdrop, snow);
