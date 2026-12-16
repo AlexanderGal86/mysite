@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../css/theme.css', import.meta.url), 'utf8');
+const hero = readFileSync(new URL('../css/hero.css', import.meta.url), 'utf8');
 
 const REQUIRED_VARIABLES = [
   '--color-bg',
@@ -33,9 +34,10 @@ function themeVariables(css) {
   ]);
 }
 
-describe('story: e01s01 — тема css/theme.css', () => {
-  test('стили подключены ссылкой css/theme.css', () => {
+describe('story: e01s01 — тема css/theme.css и герой css/hero.css', () => {
+  test('стили подключены ссылками css/theme.css и css/hero.css', () => {
     assert.match(html, /<link\s+rel="stylesheet"\s+href="css\/theme\.css"\s*>/u);
+    assert.match(html, /<link\s+rel="stylesheet"\s+href="css\/hero\.css"\s*>/u);
   });
 
   test('переменные цветов, отступов и размеров объявлены в :root', () => {
@@ -55,29 +57,32 @@ describe('story: e01s01 — тема css/theme.css', () => {
     }
   });
 
-  test('в стилях нет прозрачности и внешних ресурсов', () => {
-    assert.doesNotMatch(theme, /rgba?\(|hsla?\(|transparent/iu);
-    assert.doesNotMatch(theme, /https?:\/\/|@import/u);
+  test('в стилях нет прозрачности, сырых hex в герое и внешних ресурсов', () => {
+    for (const css of [theme, hero]) {
+      assert.doesNotMatch(css, /rgba?\(|hsla?\(|transparent/iu);
+      assert.doesNotMatch(css, /https?:\/\/|@import/u);
+    }
+    assert.doesNotMatch(hero, /#[0-9a-f]{3,8}\b/iu, 'css/hero.css: цвета только из переменных темы');
   });
 
   test('вертикальная схема зависит от ширины сцены: @container + container-type', () => {
-    assert.match(theme, /@container \(width < 36rem\)/u);
-    assert.match(theme, /\.hero__stage \{[^}]*container-type: inline-size/u);
+    assert.match(hero, /@container \(width < 36rem\)/u);
+    assert.match(hero, /\.hero__stage \{[^}]*container-type: inline-size/u);
   });
 
   test('метки сцены и схема героя лежат на непрозрачных плашках цвета фона героя', () => {
-    assert.match(theme, /\.hero__stage \.preview > \.label\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
-    assert.match(theme, /\.hero__stage \.scheme\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
+    assert.match(hero, /\.hero__stage \.preview > \.label\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
+    assert.match(hero, /\.hero__stage \.scheme\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
   });
 
   test('акцентная строка заголовка бирюзовая, UI-акцент остаётся --color-accent; plum не попадает в тему', () => {
-    assert.match(theme, /\.hero__accent\s*\{[^}]*display: block;[^}]*color: var\(--color-accent\)/u);
+    assert.match(hero, /\.hero__accent\s*\{[^}]*display: block;[^}]*color: var\(--color-accent\)/u);
     assert.match(theme, /--color-accent:\s*#2fd3bd;/u);
-    assert.doesNotMatch(theme, /#600b2f|rgb\(96,\s*11,\s*47\)/iu);
+    assert.doesNotMatch([theme, hero].join('\n'), /#600b2f|rgb\(96,\s*11,\s*47\)/iu);
   });
 
   test('сцена героя: моноширинные подписи панели и hairline-рамка панели из переменных темы', () => {
-    assert.match(theme, /\.hero__stage \.panel\s*\{[^}]*border: 1px solid var\(--color-border\)/u);
-    assert.match(theme, /\.hero__stage \.panel__title,\s*\.hero__stage \.panel__tag\s*\{[^}]*font-family: var\(--font-mono\)/u);
+    assert.match(hero, /\.hero__stage \.panel\s*\{[^}]*border: 1px solid var\(--color-border\)/u);
+    assert.match(hero, /\.hero__stage \.panel__title,\s*\.hero__stage \.panel__tag\s*\{[^}]*font-family: var\(--font-mono\)/u);
   });
 });

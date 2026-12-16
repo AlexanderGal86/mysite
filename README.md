@@ -42,8 +42,8 @@ Preflight требует `"type": "module"` в `package.json`, хотя бы о�
 ## Структура
 
 - `index.html` — шапка, первый экран, направления, две демонстрации, порядок работы и контакт; без JavaScript разделы остаются доступны.
-- `css/theme.css` — непрозрачные цвета, отступы, размеры и раскладка; `css/sections.css` — разделы, карточки и панели; `css/infra-demo.css` и `css/ui-demo.css` — оформление демонстраций.
-- `js/` — ES-модули: `hero-backdrop.js` рисует фон первого экрана (расчёт пикселей на canvas, без файлов-картинок), `infra-demo.js` и `ui-demo.js` отрисовывают демонстрации, `infra-logic.js` и `ui-demo-logic.js` — чистая логика без DOM, `data/` — синтетические данные.
+- `css/theme.css` — непрозрачные цвета, отступы и размеры; `css/hero.css` — раскладка и оформление первого экрана; `css/sections.css` — разделы, карточки и панели; `css/infra-demo.css` и `css/ui-demo.css` — оформление демонстраций.
+- `js/` — ES-модули: `hero-backdrop.js` и его модули `hero-backdrop-geometry.js` / `hero-backdrop-field.js` рисуют фон первого экрана (расчёт пикселей на canvas, без файлов-картинок), `infra-demo.js` и `ui-demo.js` отрисовывают демонстрации, `infra-logic.js` и `ui-demo-logic.js` — чистая логика без DOM, `data/` — синтетические данные.
 - `tests/` — `node:test` и `node:assert/strict`: читают `index.html`, `css/` и `js/` как текст и проверяют логику демонстраций.
 - `scripts/preflight.sh` — обязательная проверка перед слиянием.
 - `docs/screenshots/` — снимки первого экрана (рабочий стол и телефон), обновляются вместе с дизайном.
