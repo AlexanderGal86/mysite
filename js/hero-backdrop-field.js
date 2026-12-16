@@ -1,4 +1,4 @@
-// Пиксельное поле фона героя: свечение, дизеризованное гало, звёзды и искры; без DOM и canvas.
+// Пиксельное поле фона героя: свечение, дизеризованное гало, звёзды и plum без искр; без DOM и canvas.
 import {
   COLOR,
   DECAY,
@@ -12,20 +12,16 @@ import {
   quietFade,
 } from './hero-backdrop-geometry.js';
 
-const BREATH_PERIOD = 8000;
-const GLOW_PERIOD = 5000;
-const SPARKS_PER_MEGAPIXEL = 2400;
-const LIFT_HEIGHT = 150;
+const BREATH_PERIOD = 4000;
+const GLOW_PERIOD = 2500;
+const GLOW_LIFT_BASE = 0.78;
+const GLOW_LIFT_AMPLITUDE = 0.22;
+const LIFT_HEIGHT = 190;
 const DITHER_STEPS = 4;
 const PLUM_FADE_IN = 5;
 const PLUM_CORE_START = 0.68;
 const PLUM_CORE_SLOPE = 3.2;
-const SPARK_FADE_IN = 0.15;
-const SPARK_ATTEMPTS = 12;
-const WANDER_MIN = 8;
-const WANDER_SPAN = 22;
-const WANDER_MIN_CYCLES = 1.1;
-const WANDER_CYCLE_SPAN = 1.6;
+const STAR_DENSITY_DIVISOR = 3;
 
 const random = { chance: 0, brightness: 0, noise: 0 };
 const shade = { red: 0, green: 0, blue: 0, pulse: 0, phase: 0 };
@@ -41,13 +37,14 @@ function splitHash(h) {
 // Свет над поверхностью — одна сплошная волна: без столбиков и ряби, ровный градиент от каймы вверх,
 // высота плавно дышит по дуге и медленно ползёт вдоль неё.
 function glowLift(time) {
-  return 0.72 + 0.28 * Math.sin((time / GLOW_PERIOD) * Math.PI * 2);
+  return GLOW_LIFT_BASE + GLOW_LIFT_AMPLITUDE * Math.sin((time / GLOW_PERIOD) * Math.PI * 2);
 }
 
 // Цвет неба без гало на высоте above над каймой: звёзды гуще и ярче у каймы, зерно ±10 уровней;
 // в тихих зонах (calm = 0) звёзд нет. random уже разделён вызовом splitHash.
 function skyTone(above, calm) {
-  sky.star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
+  const density = (0.033 + 0.15 * falloff(above, DECAY.spray)) / STAR_DENSITY_DIVISOR;
+  sky.star = random.chance < density * calm
     ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
     : 0;
   const grain = random.noise * 10;
@@ -110,7 +107,7 @@ function fillBase(field) {
 }
 
 // Поле фона: базовый цвет, сила «дыхания» и фаза волны на пиксель; строится один раз на размер.
-// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд; plates — плашки сцены, тоже без звёзд и plum.
+// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд и гало; plates — плашки сцены, без звёзд и plum.
 export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFAULT_SEED, quiet = [], plates = [] } = {}) {
   const avoided = plates.length ? [...quiet, ...plates] : quiet;
   const arc = arcGeometry(width / scale, height / scale);
@@ -120,54 +117,17 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
   const phase = new Uint8Array(count);
   const field = { width, height, scale, seed, quiet, avoided, arc, base, pulse, phase };
   fillBase(field);
-  field.sparks = createSparks(count, arc, avoided, seed);
   field.band = createBand(field);
   return field;
 }
 
-function pointBlocked(x, y, avoided) {
-  return avoided.some((zone) => x > zone.left - 4 && x < zone.right + 4 && y > zone.top - 4 && y < zone.bottom + 4);
-}
-
-// Искра: точка на дуге у нижнего края, срок жизни, размер, подъём и параметры бокового блуждания; детерминирована seed.
-function createSpark(k, arc, samples, seed) {
-  const h = hashPixel(k, 7919, seed);
-  const along = (((h % 1000) / 1000) + (k % samples) / samples) % 1;
-  const x = along * arc.endX;
-  const y = arc.cy - Math.sqrt(Math.max(0, arc.radius ** 2 - (x - arc.cx) ** 2));
-  const angle = Math.atan2(y - arc.cy, x - arc.cx);
-  const wander = hashPixel(k, 15485863, seed);
-  return {
-    angle, x, y, lift: 0,
-    life: 1.6 + ((h >>> 10) % 1000) / 1000 * 2.4,
-    size: (h >>> 20) % 3 === 0 ? 2 : 1,
-    rise: 40 + ((h >>> 14) % 1000) / 1000 * 110,
-    offset: ((h >>> 4) % 1000) / 1000,
-    wanderAmplitude: WANDER_MIN + ((wander & 1023) / 1023) * WANDER_SPAN,
-    wanderCycles: WANDER_MIN_CYCLES + (((wander >>> 10) & 1023) / 1023) * WANDER_CYCLE_SPAN,
-    wanderPhase: (((wander >>> 20) & 1023) / 1023) * Math.PI * 2,
-  };
-}
-
-// Искры рождаются на дуге по всей ширине героя вне тихих зон и плашек и гаснут в пути; количество зависит от площади.
-function createSparks(count, arc, avoided, seed) {
-  const total = Math.round((count / 1_000_000) * SPARKS_PER_MEGAPIXEL);
-  const samples = Math.min(total, 64);
-  const sparks = [];
-  for (let k = 0; sparks.length < total && k < total * SPARK_ATTEMPTS; k += 1) {
-    const spark = createSpark(k, arc, samples, seed);
-    if (!pointBlocked(spark.x, spark.y, avoided)) sparks.push(spark);
-  }
-  return sparks;
-}
-
-// Волна «дыхания»: ±12 % яркости, бежит слева направо вдоль дуги за 8 секунд.
+// Волна «дыхания»: ±12 % яркости, бежит слева направо вдоль дуги за 4 секунды.
 function breathWave(time) {
   for (let c = 0; c < 256; c += 1) wave[c] = Math.round(31 * Math.sin(2 * Math.PI * (time / BREATH_PERIOD + c / 256)));
   return wave;
 }
 
-// Кадр в ImageData-подобный буфер {width, height, data}: волна «дыхания» поверх базового цвета, затем лучи и искры; alpha = 255.
+// Кадр в ImageData-подобный буфер {width, height, data}: волна «дыхания» поверх базового цвета, затем лучи; alpha = 255.
 export function paintBackdrop(image, field, time = 0) {
   const { width, height, base, pulse, phase } = field;
   const table = breathWave(time);
@@ -179,19 +139,6 @@ export function paintBackdrop(image, field, time = 0) {
     image.data[i * 4 + 3] = 255;
   }
   paintRays(image, field, time);
-  paintSparks(image, field, time);
-}
-
-// Точка искры в момент: поднявшись от дуги внутрь на высоту height, она плавно появляется и гаснет,
-// а по касательной к дуге её ведёт синусоидальное блуждание.
-export function sparkPosition(spark, time) {
-  const cycle = (((time / 1000 + spark.offset * spark.life) % spark.life + spark.life) % spark.life) / spark.life;
-  const fadeIn = Math.min(1, cycle / SPARK_FADE_IN);
-  const fadeInSmooth = fadeIn * fadeIn * (3 - 2 * fadeIn);
-  const fadeOut = (1 - cycle) ** 2;
-  const rise = spark.rise * (1 - (1 - cycle) ** 2);
-  const lateral = (spark.wanderAmplitude ?? 0) * Math.sin((spark.wanderPhase ?? 0) + cycle * (spark.wanderCycles ?? 0) * Math.PI * 2);
-  return { rise, alpha: fadeInSmooth * fadeOut, lateral };
 }
 
 // Полоса неба над каймой: для каждого пикселя полосы заранее посчитаны небо без гало, высота над каймой,
@@ -241,37 +188,4 @@ function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
   for (let k = 0; k < band.length; k += 10) paintRay(image, band, k, envelope);
-}
-
-function sparkPoint(spark, arc, time) {
-  const { rise, alpha, lateral } = sparkPosition(spark, time);
-  const radius = arc.radius - 2 - rise - (spark.lift ?? 0);
-  return {
-    x: arc.cx + Math.cos(spark.angle) * radius - Math.sin(spark.angle) * lateral,
-    y: arc.cy + Math.sin(spark.angle) * radius + Math.cos(spark.angle) * lateral,
-    alpha,
-  };
-}
-
-function addSparkPixel(image, x, y, alpha) {
-  if (x < 0 || x >= image.width || y < 0 || y >= image.height) return;
-  const at = (y * image.width + x) * 4;
-  image.data[at] = Math.min(255, image.data[at] + COLOR.star[0] * alpha);
-  image.data[at + 1] = Math.min(255, image.data[at + 1] + COLOR.star[1] * alpha);
-  image.data[at + 2] = Math.min(255, image.data[at + 2] + COLOR.star[2] * alpha);
-}
-
-function paintSpark(image, field, spark, time) {
-  const point = sparkPoint(spark, field.arc, time);
-  const alpha = point.alpha * quietFade(point.x, point.y, field.avoided);
-  if (alpha < 0.08) return;
-  const x = Math.round(point.x * field.scale);
-  const y = Math.round(point.y * field.scale);
-  for (let dy = 0; dy < spark.size; dy += 1) {
-    for (let dx = 0; dx < spark.size; dx += 1) addSparkPixel(image, x + dx, y + dy, alpha);
-  }
-}
-
-function paintSparks(image, field, time) {
-  for (const spark of field.sparks) paintSpark(image, field, spark, time);
 }

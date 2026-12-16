@@ -9,7 +9,6 @@ import {
   ditherCell,
   paintBackdrop,
   shouldAnimate,
-  sparkPosition,
 } from '../js/hero-backdrop.js';
 
 // Относительная яркость sRGB по WCAG.
@@ -189,7 +188,7 @@ describe('фон героя — генерация буфера без canvas', 
     }
     assert.ok(underText < 0.012, `под тихой зоной есть звёзды: ${underText}`);
     assert.equal(plumUnderText, 0, 'под текстом есть plum-акцент');
-    assert.ok(starsAround > 20, `вне тихой зоны звёзд слишком мало: ${starsAround}`);
+    assert.ok(starsAround > 150, `вне тихой зоны звёзд слишком мало: ${starsAround}`);
     assert.ok(countPlumPixels(clear.image) > 20, 'вне тихих зон нет plum-акцента');
     const plated = renderFixture(7, { quiet, plates });
     let plateLuminance = 0;
@@ -229,7 +228,7 @@ describe('фон героя — генерация буфера без canvas', 
     assert.ok(narrow.phase[0] < narrow.phase[narrow.width - 1], 'на узкой дуге волна идёт не слева направо');
   });
 
-  test('движение: между кадрами в 400 мс меняются не только яркость, но и положения искр и лучей', () => {
+  test('движение: за 400 мс свечение и дизеризация меняются, кадр воспроизводим', () => {
     const { field, image } = renderFixture(7);
     const frame = (time) => {
       paintBackdrop(image, field, time);
@@ -237,20 +236,15 @@ describe('фон героя — генерация буфера без canvas', 
     };
     const a = frame(1000);
     const b = frame(1400);
-    // Пиксели, которые были светлыми (искра/луч) в кадре a и погасли в b, или наоборот.
-    const n = field.width * field.height;
-    let appeared = 0;
-    let vanished = 0;
-    for (let i = 0; i < n; i += 1) {
+    let changed = 0;
+    for (let i = 0; i < field.width * field.height; i += 1) {
       const la = a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2];
       const lb = b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2];
-      if (lb - la > 60) appeared += 1;
-      if (la - lb > 60) vanished += 1;
+      if (Math.abs(la - lb) > 12) changed += 1;
     }
-    assert.ok(appeared >= 3 && vanished >= 3, `искры не движутся: появилось ${appeared}, погасло ${vanished}`);
-    const { rise } = sparkPosition(field.sparks[0], 0);
-    const later = sparkPosition(field.sparks[0], 400).rise;
-    assert.ok(later !== rise, 'искра не поднимается');
+    assert.ok(changed >= 500, `свечение не меняется за 400 мс: ${changed}`);
+    paintBackdrop(image, field, 1000);
+    assert.deepEqual([...image.data], [...a]);
   });
 });
 
