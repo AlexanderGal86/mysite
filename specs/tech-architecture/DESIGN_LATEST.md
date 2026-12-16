@@ -111,12 +111,12 @@ components:
     textColor: "{colors.on-surface}"
     rounded: "{rounded.sm}"
     padding: 24px
-  control-demo:
+  filter-toggle-control:
     backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.on-surface}"
     rounded: "{rounded.sm}"
     height: 44px
-  control-demo-selected:
+  filter-toggle-control-selected:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
@@ -132,7 +132,7 @@ components:
 
 <!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: dark palette and type measured in Puppeteer at 1440×900 (body #15181d, text #eef1f5, accent #2fd3bd); light and dark passes identical; "utilitarian / restrained" personality is inferred from the measured palette and type. -->
 
-Инженерная студия — одностраничный русскоязычный сайт-визитка: три направления работы, два интерактивных демо на синтетических данных, порядок работы и контакт. Визуальный язык — тёмная тема с одним бирюзовым акцентом, системным sans-serif для текста и monospace для подписей, скруглением 8px и шагом сетки 4px. Оба прохода извлечения (`prefers-color-scheme: light` и `dark`) при 1440×900 дали одинаковые вычисленные цвета (11 значений); страница объявляет `color-scheme: dark`, отдельная тёмная палитра в замере не проявилась. Другие цветовые схемы и ширины окна не проверялись.
+Инженерная студия — одностраничный русскоязычный сайт-визитка: три направления работы, два интерактивных демо на синтетических данных, порядок работы и контакт. Визуальный язык — тёмная тема с одним бирюзовым акцентом, системным sans-serif для текста и monospace для подписей, скруглением 8px и шагом сетки 4px. Оба прохода извлечения (`prefers-color-scheme: light` и `dark`) при 1440×900 дали одинаковые вычисленные цвета (11 значений); вычисленное `color-scheme` корневого элемента — `dark`, отдельная тёмная палитра в замере не проявилась. Другие цветовые схемы и ширины окна не проверялись.
 
 ## Colors
 
@@ -190,7 +190,7 @@ components:
 <!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: auto-detector misclassified 209–212px-wide buttons as `card-*` because the card heuristic triggers above 200px; Puppeteer probe confirmed `.button--primary`/`.button--secondary` are `<a>` controls 44px high, `.card` is `<article>` with 24px padding, and `.panel` has the offset shadow; hover/focus-visible values captured via forced CSS pseudo-states after 250ms transition settle; `:active` matched rest state. -->
 
 - **Buttons:** `button-primary` — фон primary, текст on-primary, высота 44px, горизонтальные отступы 24px, радиус 8px, 16px/600. При hover фон становится on-surface, текст — surface. `button-secondary` — фон surface-container, текст on-surface, рамка 1px outline; при hover текст и рамка становятся primary, фон не меняется. `:focus-visible` для обеих кнопок — внешняя обводка 2px primary с отступом 3px; отдельного `:active`-стиля нет.
-- **Demo controls:** кнопки фильтров и переключателя имеют высоту 44px; кнопки выбора сервиса — базовую высоту 44px, но строка `service--attention` в замере выросла до 63px из-за переноса текста; у всех радиус 8px и рамка 1px. Невыбранное состояние — фон surface-container-high, текст on-surface; выбранное состояние `aria-pressed="true"` — фон primary, текст on-primary, рамка primary (у выбранного сервиса — primary-рамка при сохранении фона). Hover в замере не меняет вычисленные стили; `:focus-visible` — та же обводка 2px primary с отступом 3px. `aria-pressed` — сохраняемое состояние контрола, а не hover.
+- **Demo controls:** токены `filter-toggle-control` и `filter-toggle-control-selected` относятся только к кнопкам фильтров и переключателя: высота 44px, радиус 8px, рамка 1px; невыбранное состояние — фон surface-container-high, текст on-surface; выбранное `aria-pressed="true"` — фон primary, текст on-primary, рамка primary. Кнопки выбора сервиса имеют базовую высоту 44px (строка `service--attention` в замере — 63px, причина не проверялась), те же радиус 8px и рамку 1px; их `aria-pressed="true"` сохраняет фон surface-container-high и текст on-surface, меняя только рамку на primary. Hover в замере не меняет вычисленные стили; `:focus-visible` — та же обводка 2px primary с отступом 3px. `aria-pressed` — сохраняемое состояние контрола, а не hover.
 - **Cards:** `.card` — фон surface-container, текст on-surface, рамка 1px outline-variant, радиус 8px, внутренний отступ 24px, без тени.
 - **Panels:** `.panel` — фон surface-container, рамка 1px outline, радиус 8px, тень со смещением 8px; шапка `.panel__bar` — фон surface-container-high и отступы 12px 16px; область подробностей `.panel__details` — фон surface-container-low и отступы 12px 16px 16px.
 - **Labels and tags:** `.label` — 14px monospace, цвет on-surface-variant; метки поверх первого экрана лежат на плашке hero-background с отступами 4px 8px и радиусом 8px. `.panel__tag` — primary-текст и рамка 1px primary, радиус 8px.
