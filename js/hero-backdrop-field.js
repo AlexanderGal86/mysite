@@ -24,7 +24,7 @@ const PLUM_CORE_SLOPE = 3.2;
 const STAR_BASE_DENSITY = 0.033;
 const STAR_SPRAY_DENSITY = 0.15;
 const STAR_DENSITY_DIVISOR = 6;
-const STAR_DIAMETER = 3;
+const STAR_DIAMETER = 2;
 const STAR_SALT = 0x5bd1e995;
 
 const random = { chance: 0, noise: 0 };
@@ -105,9 +105,9 @@ function fillBase(field) {
   }
 }
 
-// Радиус спрайта звезды в пикселях холста: 3×3 при scale 1, ~3 CSS px на других масштабах.
-function starRadius(scale) {
-  return Math.max(0, Math.round((STAR_DIAMETER * scale - 1) / 2));
+// Сторона спрайта звезды в пикселях холста: 2×2 при scale 1, ~2 CSS px на других масштабах.
+function starSize(scale) {
+  return Math.max(1, Math.round(STAR_DIAMETER * scale));
 }
 
 function addStarPixel(x, y, field, brightness) {
@@ -117,34 +117,34 @@ function addStarPixel(x, y, field, brightness) {
   field.stars[i] = Math.max(field.stars[i], Math.round(255 * brightness * calm));
 }
 
-function stampStar(x, y, radius, field, brightness) {
-  for (let dy = -radius; dy <= radius; dy += 1) {
-    for (let dx = -radius; dx <= radius; dx += 1) addStarPixel(x + dx, y + dy, field, brightness);
+function stampStar(x, y, size, field, brightness) {
+  for (let dy = 0; dy < size; dy += 1) {
+    for (let dx = 0; dx < size; dx += 1) addStarPixel(x + dx, y + dy, field, brightness);
   }
 }
 
-// Детерминированный центр звезды в ячейке: не чаще одной на ячейку, спрайт не наезжает на соседей.
-function plantStar(field, col, row, cell, radius) {
+// Детерминированный левый верхний пиксель спрайта в ячейке: не чаще одной на ячейку, спрайт не наезжает на соседей.
+function plantStar(field, col, row, cell, size) {
   const h = hashPixel(col, row, field.seed ^ STAR_SALT);
-  const x = col * cell + radius + ((h >>> 10) % 3);
-  const y = row * cell + radius + ((h >>> 12) % 3);
+  const x = col * cell + ((h >>> 10) % 3);
+  const y = row * cell + ((h >>> 12) % 3);
   if (x >= field.width || y >= field.height) return;
-  const px = (x + 0.5) / field.scale;
-  const py = (y + 0.5) / field.scale;
+  const px = (x + size / 2) / field.scale;
+  const py = (y + size / 2) / field.scale;
   const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
   if (above < 0) return;
   const density = (STAR_BASE_DENSITY + STAR_SPRAY_DENSITY * falloff(above, DECAY.spray)) / (STAR_DENSITY_DIVISOR * Math.max(1, field.scale * field.scale));
   if ((h & 1023) / 1024 >= density * cell * cell) return;
   const brightness = (0.55 + 0.45 * (((h >>> 14) & 1023) / 1023)) * (0.55 + 0.45 * falloff(above, DECAY.twinkle));
-  stampStar(x, y, radius, field, brightness);
+  stampStar(x, y, size, field, brightness);
 }
 
 function createStars(field) {
-  const radius = starRadius(field.scale);
-  const cell = radius * 2 + 4;
+  const size = starSize(field.scale);
+  const cell = size + 3;
   field.stars = new Uint8Array(field.width * field.height);
   for (let row = 0; row * cell < field.height; row += 1) {
-    for (let col = 0; col * cell < field.width; col += 1) plantStar(field, col, row, cell, radius);
+    for (let col = 0; col * cell < field.width; col += 1) plantStar(field, col, row, cell, size);
   }
 }
 
