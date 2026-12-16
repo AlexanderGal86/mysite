@@ -17,12 +17,12 @@ export const COLOR = {
   core: [236, 118, 214],
   medium: [158, 64, 226],
   wide: [92, 32, 168],
-  halo: [130, 150, 240],
+  halo: [148, 168, 235],
   plum: [96, 11, 47],
   star: [235, 240, 255],
 };
 export const DECAY = { rim: 2.5, core: 14, medium: 120, wide: 600, halo: 8, spray: 180, twinkle: 250 };
-export const STRENGTH = { core: 0.95, medium: 0.6, wide: 0.5, halo: 0.9 };
+export const STRENGTH = { core: 0.95, medium: 0.6, wide: 0.5, halo: 1 };
 
 export function shouldAnimate(reducedMotion) {
   return !reducedMotion;
