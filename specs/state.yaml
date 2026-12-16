@@ -57,7 +57,20 @@ handoff:
     - specs/verifications/e01s03.md
     - specs/verifications/e01s04.md
     - specs/verifications/e01s05.md
-  next_skill: null
+  next_skill: grill-me
+  uncertain_decisions:
+    - >-
+      Роль primary назначена акценту #2fd3bd вручную: авто-классификатор
+      назвал его tertiary; подтвердить на grill-me.
+    - >-
+      Имена уровней типографики и цветовых поверхностей выведены из
+      computed styles Puppeteer при 1440x900; подтвердить на grill-me.
+    - >-
+      Компоненты разделены на кнопки и карточки вручную: авто-детектор
+      принял широкие кнопки за card-*; подтвердить на grill-me.
+    - >-
+      Светлая и тёмная схемы дали одинаковые цвета; отдельная тёмная
+      палитра не создавалась.
   context: >-
     Все пять историй прошли технические проверки. Независимый прогон
     на 6ceec1f подтвердил 59 тестов, Chrome и Firefox с JavaScript и без него.
