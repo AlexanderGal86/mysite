@@ -46,10 +46,16 @@ describe('story: e01s01 — структура index.html', () => {
   });
 
   test('первый экран: заголовок, подзаголовок и две кнопки', () => {
-    assert.match(html, matchExactTag('h1', 'Современное ПО под задачи вашего бизнеса'));
     assert.match(html, matchExactTag('p', 'Адаптируем open-source проекты, разрабатываем приложения и создаём удобные интерфейсы для сложных систем'));
     assert.match(html, /<a\s+class="button button--primary"\s+href="#contact"\s*>Обсудить задачу<\/a>/);
     assert.match(html, /<a\s+class="button button--secondary"\s+href="#demos"\s*>Посмотреть демо<\/a>/);
+  });
+
+  test('заголовок героя: точный текст сохранён, финальная фраза выделена span-акцентом', () => {
+    const title = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/u)?.[1] ?? '';
+    const text = title.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' ').trim();
+    assert.equal(text, 'Современное ПО под задачи вашего бизнеса');
+    assert.match(title, /<span class="hero__accent">вашего бизнеса<\/span>/u);
   });
 
   test('схема из трёх шагов по порядку', () => {

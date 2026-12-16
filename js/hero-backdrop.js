@@ -1,4 +1,4 @@
-// Фон первого экрана: дуга-«солнце» с каймой, лучами, свечением и звёздами.
+// Фон первого экрана: диагональный лимб планеты у правого края — кайма, лучи, дизеризованное гало с plum-акцентом и звёзды.
 // Своя реализация приёма: чистая генерация буфера отделена от canvas и тестируется в node.
 
 export const MAX_PIXELS = 4_400_000;
@@ -10,18 +10,35 @@ const BREATH_PERIOD = 8000;
 const GLOW_PERIOD = 5000;
 const SPARKS_PER_MEGAPIXEL = 2400;
 const WIDE_LAYOUT_MIN_WIDTH = 960;
-const SAGITTA_RATIO = 0.05;
 const DEFAULT_SEED = 1;
 const QUIET_FADE = 48;
 const LIFT_HEIGHT = 150;
+const LIMB_BOTTOM_X = 0.82;
+const WIDE_LIMB_RIGHT_Y = 0.18;
+const NARROW_LIMB_RIGHT_Y = 0.5;
+const LIMB_RADIUS_RATIO = 2;
+const DITHER_CELL_SHIFT = 1;
+const DITHER_STEPS = 4;
+const DITHER_SALT = 0x51ed270b;
+const PLUM_DENSITY = 0.28;
+const PLUM_FADE_IN = 5;
+const PLUM_CORE_START = 0.68;
+const PLUM_CORE_SLOPE = 3.2;
+const SPARK_FADE_IN = 0.15;
+const SPARK_ATTEMPTS = 12;
+const WANDER_MIN = 8;
+const WANDER_SPAN = 22;
+const WANDER_MIN_CYCLES = 1.1;
+const WANDER_CYCLE_SPAN = 1.6;
 
-const COLOR = {
+export const COLOR = {
   base: [11, 11, 14],
   rim: [176, 196, 255],
   core: [236, 118, 214],
   medium: [158, 64, 226],
   wide: [92, 32, 168],
   halo: [130, 150, 240],
+  plum: [96, 11, 47],
   star: [235, 240, 255],
 };
 const DECAY = { rim: 2.5, core: 14, medium: 120, wide: 600, halo: 8, spray: 180, twinkle: 250 };
@@ -45,23 +62,31 @@ export function backdropSize(cssWidth, cssHeight, devicePixelRatio = 1) {
   return { scale, width, height };
 }
 
-// Круг дуги: центр всегда ниже нижнего края, поэтому видна только верхняя полудуга.
-// Широкий макет — дуга из левого края (94 % высоты) на правый (64 px от низа): пологая дуга, вся ниже схемы и панели, свечение полосой у нижнего края, текст остаётся на тёмном небе;
-// узкий — пологий горизонт у нижнего края, ниже отступа сцены.
+// Диагональный лимб планеты у правого края: круг с центром за правым нижним углом пересекает правый край
+// и нижний край правее середины; тело планеты — справа и снизу, небо и текст остаются слева и сверху.
 export function arcGeometry(width, height) {
   const wide = width >= WIDE_LAYOUT_MIN_WIDTH;
-  const start = wide ? [0, height * 0.94] : [0, height - 140];
-  const end = wide ? [width, height - 64] : [width, height - 72];
-  const run = end[0] - start[0];
-  const rise = end[1] - start[1];
-  const chord = Math.hypot(run, rise);
-  const reach = chord * (1 / (8 * SAGITTA_RATIO) - SAGITTA_RATIO);
+  const bottomX = width * LIMB_BOTTOM_X;
+  const rightY = height * (wide ? WIDE_LIMB_RIGHT_Y : NARROW_LIMB_RIGHT_Y);
+  const dx = width - bottomX;
+  const dy = rightY - height;
+  const chord = Math.hypot(dx, dy);
+  const radius = chord * LIMB_RADIUS_RATIO;
+  const offset = Math.sqrt(radius * radius - (chord * chord) / 4);
+  const cx = (width + bottomX) / 2 + (-dy * offset) / chord;
+  const cy = (height + rightY) / 2 + (dx * offset) / chord;
+  const full = Math.PI * 2;
+  const rightAngle = (Math.atan2(rightY - cy, width - cx) + full) % full;
+  const bottomAngle = (Math.atan2(height - cy, bottomX - cx) + full) % full;
   return {
-    cx: (start[0] + end[0]) / 2 - (reach * rise) / chord,
-    cy: (start[1] + end[1]) / 2 + (reach * run) / chord,
-    radius: chord / (8 * SAGITTA_RATIO),
-    endX: end[0],
-    mirrored: wide && rise < 0,
+    cx,
+    cy,
+    radius,
+    bottomX,
+    rightY,
+    endX: width,
+    angleStart: Math.min(rightAngle, bottomAngle),
+    angleEnd: Math.max(rightAngle, bottomAngle),
   };
 }
 
@@ -84,6 +109,12 @@ function hashPixel(x, y, seed) {
   return h >>> 0;
 }
 
+// Детерминированная 2×2-ячейка дизеризации: порог и признак plum-акцента общие для четырёх пикселей ячейки.
+export function ditherCell(x, y, seed = DEFAULT_SEED) {
+  const h = hashPixel(x >> DITHER_CELL_SHIFT, y >> DITHER_CELL_SHIFT, seed ^ DITHER_SALT);
+  return { threshold: (h & 1023) / 1024, plum: ((h >>> 10) & 1023) / 1024 < PLUM_DENSITY };
+}
+
 const random = { chance: 0, brightness: 0, noise: 0 };
 
 // «Тихие зоны» — текст героя и блоки сцены: звёзды сходят на нет в 48 px от них, чтобы не мельтешить под строками.
@@ -97,7 +128,8 @@ function quietFade(px, py, quiet) {
   return Math.min(1, fade);
 }
 
-function splitHash(h) {  random.chance = (h & 1023) / 1024;
+function splitHash(h) {
+  random.chance = (h & 1023) / 1024;
   random.brightness = ((h >>> 10) & 1023) / 1023;
   random.noise = ((h >>> 20) & 255) / 255 - 0.5;
 }
@@ -112,10 +144,9 @@ const shade = { red: 0, green: 0, blue: 0, pulse: 0, phase: 0 };
 
 const sky = { red: 0, green: 0, blue: 0, star: 0 };
 
-// Цвет неба без гало на высоте above над каймой: звёзды гуще и ярче у каймы, зерно ±10 уровней;
-// в тихих зонах (текст героя) звёзд нет. random уже разделён вызовом splitHash.
-function skyTone(above, px, py, quiet) {
-  const calm = quietFade(px, py, quiet);
+// Цвет неба без гало на высоте above над лимбом: звёзды гуще и ярче у лимба, зерно ±10 уровней;
+// в тихих зонах (calm = 0) звёзд нет. random уже разделён вызовом splitHash.
+function skyTone(above, calm) {
   sky.star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
     ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
     : 0;
@@ -125,20 +156,17 @@ function skyTone(above, px, py, quiet) {
   sky.blue = COLOR.base[2] + COLOR.star[2] * sky.star + grain;
 }
 
-// Небо над каймой: свет поднимается от поверхности и растворяется к высоте LIFT_HEIGHT.
-function shadeSky(above, px, py, quiet, drift) {
-  // Ровная пульсация вокруг планеты: высота свечения дышит вся сразу, без волн вдоль дуги
-  const lift = LIFT_HEIGHT * drift;
-  const halo = above >= lift ? 0 : STRENGTH.halo * (1 - above / lift) ** 2;
-  skyTone(above, px, py, quiet);
-  shade.red = sky.red + COLOR.halo[0] * halo;
-  shade.green = sky.green + COLOR.halo[1] * halo;
-  shade.blue = sky.blue + COLOR.halo[2] * halo;
-  shade.pulse = 255 * Math.min(1, halo * 0.5 + sky.star * 0.6);
+// Небо над лимбом: в базовом поле только звёзды и зерно; гало и дизеризация — в полосе (createBand/paintRays).
+function shadeSky(above, calm) {
+  skyTone(above, calm);
+  shade.red = sky.red;
+  shade.green = sky.green;
+  shade.blue = sky.blue;
+  shade.pulse = 255 * Math.min(1, sky.star * 0.6);
 }
 
 // Свечение под каймой: серебристая линия, три масштаба затухания, тёмные крапинки и зерно.
-function shadeSun(depth) {
+function shadeSun(depth, calm) {
   const ramp = Math.min(1, depth / 6);
   const rim = falloff(depth, DECAY.rim);
   const core = STRENGTH.core * falloff(depth, DECAY.core) * ramp;
@@ -147,25 +175,26 @@ function shadeSun(depth) {
   const glow = Math.min(1, core + medium);
   const grain = random.noise * (14 + 40 * glow);
   const speckle = random.chance < 0.10 * glow ? 0.3 : 1;
-  shade.red = (COLOR.base[0] + COLOR.rim[0] * rim + COLOR.core[0] * core + COLOR.medium[0] * medium + COLOR.wide[0] * wide + grain) * speckle;
-  shade.green = (COLOR.base[1] + COLOR.rim[1] * rim + COLOR.core[1] * core + COLOR.medium[1] * medium + COLOR.wide[1] * wide + grain) * speckle;
-  shade.blue = (COLOR.base[2] + COLOR.rim[2] * rim + COLOR.core[2] * core + COLOR.medium[2] * medium + COLOR.wide[2] * wide + grain) * speckle;
-  shade.pulse = 255 * glow * 0.8;
+  shade.red = (COLOR.base[0] + COLOR.rim[0] * rim + COLOR.core[0] * core + COLOR.medium[0] * medium + COLOR.wide[0] * wide + grain) * speckle * calm;
+  shade.green = (COLOR.base[1] + COLOR.rim[1] * rim + COLOR.core[1] * core + COLOR.medium[1] * medium + COLOR.wide[1] * wide + grain) * speckle * calm;
+  shade.blue = (COLOR.base[2] + COLOR.rim[2] * rim + COLOR.core[2] * core + COLOR.medium[2] * medium + COLOR.wide[2] * wide + grain) * speckle * calm;
+  shade.pulse = 255 * glow * 0.8 * calm;
 }
 
 // Один пиксель в CSS-координатах: знак расстояния до круга решает, небо это или свечение.
-function shadePixel(px, py, arc, quiet, h, drift) {
+function shadePixel(px, py, arc, calmSun, calmDecor, h) {
   splitHash(h);
-  shade.phase = Math.round(255 * Math.min(1, Math.max(0, arc.mirrored ? 1 - px / arc.endX : px / arc.endX)));
+  shade.phase = Math.round(255 * Math.min(1, Math.max(0, px / arc.endX)));
   const depth = arc.radius - Math.hypot(px - arc.cx, py - arc.cy);
-  if (depth < 0) shadeSky(-depth, px, py, quiet, drift);
-  else shadeSun(depth);
+  if (depth < 0) shadeSky(-depth, calmDecor);
+  else shadeSun(depth, calmSun);
 }
 
 // Поле фона: базовый цвет, сила «дыхания» и фаза волны на пиксель; строится один раз на размер.
-// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд.
+// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд; plates — плашки сцены, тоже без звёзд и plum.
 export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFAULT_SEED, quiet = [], plates = [] } = {}) {
   const arc = arcGeometry(width / scale, height / scale);
+  const decorQuiet = plates.length ? [...quiet, ...plates] : quiet;
   const count = width * height;
   const base = new Uint8Array(count * 3);
   const pulse = new Uint8Array(count);
@@ -174,8 +203,9 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
     const py = (y + 0.5) / scale;
     const scanline = y % 3 === 2 ? 0.9 : 1;
     for (let x = 0; x < width; x += 1) {
+      const px = (x + 0.5) / scale;
       const i = y * width + x;
-      shadePixel((x + 0.5) / scale, py, arc, quiet, hashPixel(x, y, seed), 0);
+      shadePixel(px, py, arc, quietFade(px, py, quiet), quietFade(px, py, decorQuiet), hashPixel(x, y, seed));
       base[i * 3] = Math.min(255, Math.max(0, shade.red * scanline));
       base[i * 3 + 1] = Math.min(255, Math.max(0, shade.green * scanline));
       base[i * 3 + 2] = Math.min(255, Math.max(0, shade.blue * scanline));
@@ -183,39 +213,41 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
       phase[i] = shade.phase;
     }
   }
-  const field = { width, height, scale, seed, quiet, arc, base, pulse, phase, sparks: createSparks(count, arc, plates, seed) };
-  field.band = createBand(field);
+  const field = { width, height, scale, seed, quiet, arc, base, pulse, phase, sparks: createSparks(count, arc, quiet, plates, seed) };
+  field.band = createBand(field, decorQuiet);
   return field;
 }
 
-// Искры: точки на кайме, каждая живёт свой срок, поднимается от каймы и гаснет; детерминированы seed.
-function createSparks(count, arc, quiet, seed) {
+// Искры: точки на видимом лимбе, каждая живёт свой срок, идёт внутрь планеты с боковым блужданием и гаснет; детерминированы seed.
+function createSparks(count, arc, quiet, plates, seed) {
   const total = Math.round((count / 1_000_000) * SPARKS_PER_MEGAPIXEL);
   const sparks = [];
-  // Видимая часть дуги: от левого края до endX; точки распределены равномерно по горизонтали
   const samples = Math.min(total, 64);
+  const span = arc.angleEnd - arc.angleStart;
+  const zones = [...quiet, ...plates];
+  const blocked = (x, y) => zones.some((zone) => x > zone.left - 4 && x < zone.right + 4 && y > zone.top - 4 && y < zone.bottom + 4);
   let placed = 0;
-  for (let k = 0; placed < total && k < total * 4; k += 1) {
+  for (let k = 0; placed < total && k < total * SPARK_ATTEMPTS; k += 1) {
     const h = hashPixel(k, 7919, seed);
-    const x = (((h % 1000) / 1000) + (k % samples) / samples) % 1 * arc.endX;
-    const y = arc.cy - Math.sqrt(Math.max(0, arc.radius ** 2 - (x - arc.cx) ** 2));
-    const a = Math.atan2(y - arc.cy, x - arc.cx);
-    const sx = x;
-    const sy = y;
-    // Если кайма под плашкой — искра рождается над нижним краем плашки, а не под ней
-    let lift = 0;
-    for (const zone of quiet) {
-      if (sx > zone.left && sx < zone.right && sy > zone.top - 8 && sy < zone.bottom + 14) lift = Math.max(lift, sy - zone.bottom + 12);
-    }
+    const along = (((h % 1000) / 1000) + (k % samples) / samples) % 1;
+    const angle = arc.angleStart + along * span;
+    const sx = arc.cx + Math.cos(angle) * arc.radius;
+    const sy = arc.cy + Math.sin(angle) * arc.radius;
+    if (blocked(sx, sy)) continue;
+    const wander = hashPixel(k, 15485863, seed);
     placed += 1;
     sparks.push({
-      angle: a,
+      angle,
       x: sx,
-      lift,
+      y: sy,
+      lift: 0,
       life: 1.6 + ((h >>> 10) % 1000) / 1000 * 2.4,
       size: (h >>> 20) % 3 === 0 ? 2 : 1,
       rise: 40 + ((h >>> 14) % 1000) / 1000 * 110,
       offset: ((h >>> 4) % 1000) / 1000,
+      wanderAmplitude: WANDER_MIN + ((wander & 1023) / 1023) * WANDER_SPAN,
+      wanderCycles: WANDER_MIN_CYCLES + (((wander >>> 10) & 1023) / 1023) * WANDER_CYCLE_SPAN,
+      wanderPhase: (((wander >>> 20) & 1023) / 1023) * Math.PI * 2,
     });
   }
   return sparks;
@@ -229,7 +261,7 @@ function breathWave(time) {
   return wave;
 }
 
-// Кадр в ImageData-подобный буфер {width, height, data}: волна «дыхания» поверх базового цвета, затем искры; alpha = 255.
+// Кадр в ImageData-подобный буфер {width, height, data}: волна «дыхания» поверх базового цвета, затем лучи и искры; alpha = 255.
 export function paintBackdrop(image, field, time = 0) {
   const { width, height, base, pulse, phase } = field;
   const table = breathWave(time);
@@ -244,17 +276,21 @@ export function paintBackdrop(image, field, time = 0) {
   paintSparks(image, field, time);
 }
 
-// Точка искры в момент: поднявшись от каймы на высоту height, она гаснет по мере подъёма.
+// Точка искры в момент: поднявшись от лимба внутрь на высоту height, она плавно появляется и гаснет,
+// а по касательной к лимбу её ведёт синусоидальное блуждание.
 export function sparkPosition(spark, time) {
-  const cycle = ((time / 1000 + spark.offset * spark.life) % spark.life) / spark.life;
-  // Замедляется по мере подъёма и тает квадратично: у поверхности ярко, в небе — растворяется
-  return { rise: spark.rise * (1 - (1 - cycle) ** 2), alpha: (1 - cycle) ** 2 };
+  const cycle = (((time / 1000 + spark.offset * spark.life) % spark.life + spark.life) % spark.life) / spark.life;
+  const fadeIn = Math.min(1, cycle / SPARK_FADE_IN);
+  const fadeInSmooth = fadeIn * fadeIn * (3 - 2 * fadeIn);
+  const fadeOut = (1 - cycle) ** 2;
+  const rise = spark.rise * (1 - (1 - cycle) ** 2);
+  const lateral = (spark.wanderAmplitude ?? 0) * Math.sin((spark.wanderPhase ?? 0) + cycle * (spark.wanderCycles ?? 0) * Math.PI * 2);
+  return { rise, alpha: fadeInSmooth * fadeOut, lateral };
 }
 
-// Полоса неба над каймой: звёзды и зерно в ней статичны и посчитаны заранее (band), каждый кадр
-// двигается только огибающая свечения — ровная пульсация вокруг планеты, без волн вдоль дуги.
-// band хранит для каждого пикселя полосы: индекс в image, высоту над каймой (CSS px), цвет неба без гало.
-function createBand(field) {
+// Полоса неба над лимбом: для каждого пикселя полосы заранее посчитаны небо без гало, высота над лимбом,
+// маска дизеризации 2×2 и затухание в тихих зонах; каждый кадр двигается только огибающая свечения.
+function createBand(field, decorQuiet) {
   const { width, height, scale, quiet, arc, seed } = field;
   const band = [];
   for (let y = 0; y < height; y += 1) {
@@ -263,9 +299,22 @@ function createBand(field) {
       const px = (x + 0.5) / scale;
       const above = Math.hypot(px - arc.cx, py - arc.cy) - arc.radius;
       if (above < 0 || above >= LIFT_HEIGHT) continue;
+      const cell = hashPixel(x >> DITHER_CELL_SHIFT, y >> DITHER_CELL_SHIFT, seed ^ DITHER_SALT);
+      const calmDecor = quietFade(px, py, decorQuiet);
       splitHash(hashPixel(x, y, seed));
-      skyTone(above, px, py, quiet);
-      band.push((y * width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1);
+      skyTone(above, calmDecor);
+      band.push(
+        (y * width + x) * 4,
+        above,
+        sky.red,
+        sky.green,
+        sky.blue,
+        y % 3 === 2 ? 0.9 : 1,
+        (cell & 1023) / 1024,
+        ((cell >>> 10) & 1023) / 1024 < PLUM_DENSITY ? 1 : 0,
+        quietFade(px, py, quiet),
+        calmDecor,
+      );
     }
   }
   return Float32Array.from(band);
@@ -274,36 +323,44 @@ function createBand(field) {
 function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
-  for (let k = 0, n = band.length; k < n; k += 6) {
-    const i = band[k];
+  for (let k = 0, n = band.length; k < n; k += 10) {
     const t = band[k + 1];
-    const halo = t >= envelope ? 0 : STRENGTH.halo * (1 - t / envelope) ** 2;
+    const calmHalo = band[k + 8];
+    const calmDecor = band[k + 9];
+    const strength = t >= envelope ? 0 : (1 - t / envelope) ** 2 * calmHalo;
+    const lit = Math.min(1, Math.max(0, Math.floor(strength * DITHER_STEPS + band[k + 6]) / DITHER_STEPS));
+    const plumFade = Math.min(1, strength * PLUM_FADE_IN) * Math.max(0, 1 - Math.max(0, strength - PLUM_CORE_START) * PLUM_CORE_SLOPE);
+    const plum = band[k + 7] * calmDecor * plumFade;
+    const halo = lit * (1 - plum) * STRENGTH.halo;
     const scan = band[k + 5];
-    image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + COLOR.halo[0] * halo) * scan));
-    image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + COLOR.halo[1] * halo) * scan));
-    image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + COLOR.halo[2] * halo) * scan));
+    const i = band[k];
+    image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + COLOR.halo[0] * halo + COLOR.plum[0] * plum) * scan));
+    image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + COLOR.halo[1] * halo + COLOR.plum[1] * plum) * scan));
+    image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + COLOR.halo[2] * halo + COLOR.plum[2] * plum) * scan));
   }
 }
 
 function paintSparks(image, field, time) {
-  const { width, height, scale, sparks, arc } = field;
+  const { width, height, scale, sparks, arc, quiet } = field;
   for (const spark of sparks) {
-    const { rise, alpha } = sparkPosition(spark, time);
+    const { rise, alpha: rawAlpha, lateral } = sparkPosition(spark, time);
+    if (rawAlpha < 0.08) continue;
+    // Искры идут внутрь планеты: радиус уменьшается, точка смещается от лимба к центру; боковое блуждание — по касательной.
+    const radius = arc.radius - 2 - rise - (spark.lift ?? 0);
+    const px = arc.cx + Math.cos(spark.angle) * radius - Math.sin(spark.angle) * lateral;
+    const py = arc.cy + Math.sin(spark.angle) * radius + Math.cos(spark.angle) * lateral;
+    const alpha = rawAlpha * quietFade(px, py, quiet);
     if (alpha < 0.08) continue;
-    // Искры идут вниз, внутрь солнца (так просил владелец): на верхней дуге «ниже каймы» — меньший радиус
-    const radius = arc.radius - 2 - rise - spark.lift;
-    const px = arc.cx + Math.cos(spark.angle) * radius;
-    const py = arc.cy + Math.sin(spark.angle) * radius;
     const x = Math.round(px * scale);
     const y = Math.round(py * scale);
     // Короткий хвост: чуть ярче у головки, тусклее ниже
     for (let dy = 0; dy < spark.size; dy += 1) {
       for (let dx = 0; dx < spark.size; dx += 1) {
-        const at = (y + dy) * width + x + dx;
         if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue;
-        image.data[at * 4] = Math.min(255, image.data[at * 4] + COLOR.star[0] * alpha);
-        image.data[at * 4 + 1] = Math.min(255, image.data[at * 4 + 1] + COLOR.star[1] * alpha);
-        image.data[at * 4 + 2] = Math.min(255, image.data[at * 4 + 2] + COLOR.star[2] * alpha);
+        const at = ((y + dy) * width + x + dx) * 4;
+        image.data[at] = Math.min(255, image.data[at] + COLOR.star[0] * alpha);
+        image.data[at + 1] = Math.min(255, image.data[at + 1] + COLOR.star[1] * alpha);
+        image.data[at + 2] = Math.min(255, image.data[at + 2] + COLOR.star[2] * alpha);
       }
     }
   }
@@ -336,14 +393,15 @@ function mountBackdrop(canvas) {
     draw(performance.now() - startedAt);
   }
 
-  // Тихие зоны — заголовок, подзаголовок, кнопки и блоки сцены в координатах холста.
+  // Плашки сцены героя: панель, схема и подписи на непрозрачных плашках — без звёзд и plum.
   function plateZones(origin) {
-    return [...document.querySelectorAll('.hero__stage .panel, .hero__stage .scheme')].map((element) => {
+    return [...document.querySelectorAll('.hero__stage .panel, .hero__stage .scheme, .hero__stage .preview > .label')].map((element) => {
       const box = element.getBoundingClientRect();
       return { left: box.left - origin.left, top: box.top - origin.top, right: box.right - origin.left, bottom: box.bottom - origin.top };
     });
   }
 
+  // Тихие зоны текста — заголовок, подзаголовок и кнопки в координатах холста.
   function quietZones(origin) {
     return [...document.querySelectorAll('.hero__title, .hero__subtitle, .hero__actions')].map((element) => {
       const box = element.getBoundingClientRect();
