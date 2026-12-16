@@ -7,7 +7,7 @@ colors:
   surface: "#15181d"
   on-surface: "#eef1f5"
   on-surface-variant: "#a7b0bd"
-  surface-container-lowest: "#0b0b0e"
+  hero-background: "#0b0b0e"
   surface-container-low: "#191d23"
   surface-container: "#1d2127"
   surface-container-high: "#262c34"
@@ -121,17 +121,22 @@ components:
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
     height: 44px
+  label-plate:
+    backgroundColor: "{colors.hero-background}"
+    textColor: "{colors.on-surface-variant}"
+    rounded: "{rounded.sm}"
+    padding: "4px 8px"
 ---
 
 ## Overview
 
 <!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: dark palette and type measured in Puppeteer at 1440×900 (body #15181d, text #eef1f5, accent #2fd3bd); light and dark passes identical; "utilitarian / restrained" personality is inferred from the measured palette and type. -->
 
-Инженерная студия — одностраничный русскоязычный сайт-визитка: три направления работы, два интерактивных демо на синтетических данных, порядок работы и контакт. Визуальный язык — тёмная тема с одним бирюзовым акцентом, системным sans-serif для текста и monospace для подписей, скруглением 8px и шагом сетки 4px. Оба прохода извлечения (`prefers-color-scheme: light` и `dark`) дали одинаковые вычисленные цвета: страница объявляет `color-scheme: dark` и не содержит светлой темы.
+Инженерная студия — одностраничный русскоязычный сайт-визитка: три направления работы, два интерактивных демо на синтетических данных, порядок работы и контакт. Визуальный язык — тёмная тема с одним бирюзовым акцентом, системным sans-serif для текста и monospace для подписей, скруглением 8px и шагом сетки 4px. Оба прохода извлечения (`prefers-color-scheme: light` и `dark`) при 1440×900 дали одинаковые вычисленные цвета (11 значений); страница объявляет `color-scheme: dark`, отдельная тёмная палитра в замере не проявилась. Другие цветовые схемы и ширины окна не проверялись.
 
 ## Colors
 
-<!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: auto-classifier ranked accent #2fd3bd as tertiary; agent mapped it to primary because it fills primary CTAs and selected demo controls; surface levels mapped from computed backgrounds (hero #0b0b0e, panel details #191d23, cards/panel #1d2127, panel bar/demo controls #262c34); light and dark passes produced the same 11 distinct colors. -->
+<!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: auto-classifier ranked accent #2fd3bd as tertiary; agent mapped it to primary because it fills primary CTAs and selected demo controls; surface levels mapped from computed backgrounds (panel details #191d23, cards/panel #1d2127, panel bar/demo controls #262c34) and hero #0b0b0e kept as hero-background to stay within three surface-container levels; light and dark passes produced the same 11 distinct colors. -->
 
 Палитра построена на непрозрачных тёмных поверхностях и одном ярком акценте:
 
@@ -140,7 +145,7 @@ components:
 - **Surface (#15181d):** фон страницы и базовый слой.
 - **On Surface (#eef1f5):** основной текст.
 - **On Surface Variant (#a7b0bd):** приглушённый текст, подписи и метаданные.
-- **Surface Container Lowest (#0b0b0e):** фон первого экрана и непрозрачные плашки под метками.
+- **Hero Background (#0b0b0e):** фон первого экрана и непрозрачные плашки под метками.
 - **Surface Container Low (#191d23):** утопленная область подробностей внутри панели.
 - **Surface Container (#1d2127):** карточки, тело панели и вторичная кнопка.
 - **Surface Container High (#262c34):** шапка панели, контролы демо и строка, требующая внимания.
@@ -151,14 +156,14 @@ components:
 
 ## Typography
 
-<!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: Puppeteer computed tuples at 1440×900: 56/700, 24/700, 20/700, 20/400, 16/400, 16/600, 16/700 sans and 14/400, 14/700 mono; token role names (`headline-*`, `title-*`, `label-*`, `button-label`, `brand`) are assigned by agent; hero title uses clamp(2rem, 1.2rem + 2.6vw, 3.5rem) and changes with viewport. -->
+<!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: Puppeteer computed tuples at 1440×900: 56/700 h1, 24/700 h2, 20/700 h3, 20/400 hero subtitle only (`.lead` is 16/400), 16/400 body, 16/600 buttons, 16/700 panel titles, 16/700 mono brand, 14/400 sans, 14/400 and 14/700 mono; token role names (`headline-*`, `title-*`, `label-*`, `button-label`, `brand`) are assigned by agent; hero title uses clamp(2rem, 1.2rem + 2.6vw, 3.5rem) and changes with viewport. -->
 
 - **Headline-lg:** 56px / 700, line-height 61.6px, letter-spacing −1.12px — заголовок первого экрана.
 - **Headline-md:** 24px / 700, line-height 26.4px — заголовки разделов `h2`.
 - **Title-lg:** 20px / 700, line-height 22px — заголовки карточек `h3`.
 - **Title-md:** 16px / 700, line-height 25.6px — заголовки панелей.
-- **Body-lg:** 20px / 400, line-height 32px — подзаголовок первого экрана и вводный текст.
-- **Body-md:** 16px / 400, line-height 25.6px — основной текст.
+- **Body-lg:** 20px / 400, line-height 32px — подзаголовок первого экрана (`.hero__subtitle`).
+- **Body-md:** 16px / 400, line-height 25.6px — основной текст и вводный `.lead`.
 - **Body-sm:** 14px / 400, line-height 22.4px — мелкий текст sans-serif.
 - **Button-label:** 16px / 600, line-height 25.6px — надписи кнопок.
 - **Label-md:** 14px / 400, line-height 22.4px — monospace-подписи и метаданные.
@@ -174,7 +179,7 @@ components:
 
 ## Elevation & Depth
 
-Глубина преимущественно тональная: непрозрачные слои поверхности и рамки 1px `outline` / `outline-variant`. Панель `.panel` добавляет непрозрачную смещённую тень без размытия и альфа-канала: `8px 8px 0 0 #191d23, 8px 8px 0 1px #343b45`. Карточки плоские, с рамкой 1px; строка, требующая внимания, отмечена внутренней полосой 4px цвета primary. Первый экран использует canvas-фон с дугой и свечением, который лежит под контентом и не перехватывает указатель. Полупрозрачных слоёв и `backdrop-filter` нет.
+Глубина задаётся непрозрачными слоями поверхности и рамками 1px `outline` / `outline-variant`. Панель `.panel` добавляет непрозрачную смещённую тень без размытия и альфа-канала: `8px 8px 0 0 #191d23, 8px 8px 0 1px #343b45`. Карточки плоские, с рамкой 1px; строка, требующая внимания, отмечена внутренней полосой 4px цвета primary. Первый экран использует canvas-фон с дугой и свечением, который лежит под контентом и не перехватывает указатель. В замере при 1440×900 у 204 видимых элементов не обнаружено `backdrop-filter`, вычисленные цвета фона, текста и рамок непрозрачны (прозрачность встречается только как `rgba(0, 0, 0, 0)` у элементов без фона), а обе тени панели используют непрозрачные rgb-цвета.
 
 ## Shapes
 
@@ -185,10 +190,10 @@ components:
 <!-- AGENT NOTE: uncertain — validate during grill-me. Evidence: auto-detector misclassified 209–212px-wide buttons as `card-*` because the card heuristic triggers above 200px; Puppeteer probe confirmed `.button--primary`/`.button--secondary` are `<a>` controls 44px high, `.card` is `<article>` with 24px padding, and `.panel` has the offset shadow; hover/focus-visible values captured via forced CSS pseudo-states after 250ms transition settle; `:active` matched rest state. -->
 
 - **Buttons:** `button-primary` — фон primary, текст on-primary, высота 44px, горизонтальные отступы 24px, радиус 8px, 16px/600. При hover фон становится on-surface, текст — surface. `button-secondary` — фон surface-container, текст on-surface, рамка 1px outline; при hover текст и рамка становятся primary, фон не меняется. `:focus-visible` для обеих кнопок — внешняя обводка 2px primary с отступом 3px; отдельного `:active`-стиля нет.
-- **Demo controls:** кнопки фильтров, переключателя и выбора сервиса имеют высоту 44px, радиус 8px и рамку 1px; невыбранное состояние — фон surface-container-high, текст on-surface; выбранное состояние `aria-pressed="true"` — фон primary, текст on-primary, рамка primary (у выбранного сервиса — primary-рамка при сохранении фона). Hover в замере не меняет вычисленные стили; `:focus-visible` — та же обводка 2px primary с отступом 3px. `aria-pressed` — сохраняемое состояние контрола, а не hover.
+- **Demo controls:** кнопки фильтров и переключателя имеют высоту 44px; кнопки выбора сервиса — базовую высоту 44px, но строка `service--attention` в замере выросла до 63px из-за переноса текста; у всех радиус 8px и рамка 1px. Невыбранное состояние — фон surface-container-high, текст on-surface; выбранное состояние `aria-pressed="true"` — фон primary, текст on-primary, рамка primary (у выбранного сервиса — primary-рамка при сохранении фона). Hover в замере не меняет вычисленные стили; `:focus-visible` — та же обводка 2px primary с отступом 3px. `aria-pressed` — сохраняемое состояние контрола, а не hover.
 - **Cards:** `.card` — фон surface-container, текст on-surface, рамка 1px outline-variant, радиус 8px, внутренний отступ 24px, без тени.
 - **Panels:** `.panel` — фон surface-container, рамка 1px outline, радиус 8px, тень со смещением 8px; шапка `.panel__bar` — фон surface-container-high и отступы 12px 16px; область подробностей `.panel__details` — фон surface-container-low и отступы 12px 16px 16px.
-- **Labels and tags:** `.label` — 14px monospace, цвет on-surface-variant; метки поверх первого экрана лежат на плашке surface-container-lowest с отступами 4px 8px и радиусом 8px. `.panel__tag` — primary-текст и рамка 1px primary, радиус 8px.
+- **Labels and tags:** `.label` — 14px monospace, цвет on-surface-variant; метки поверх первого экрана лежат на плашке hero-background с отступами 4px 8px и радиусом 8px. `.panel__tag` — primary-текст и рамка 1px primary, радиус 8px.
 - **Navigation:** ссылки шапки — on-surface 16px/400; при hover цвет становится primary и появляется подчёркивание; фокус-кольцо — 2px primary с отступом 3px.
 
 ## Do's and Don'ts
@@ -202,5 +207,5 @@ components:
 - Do сохранять `:focus-visible` в виде обводки 2px primary с отступом 3px.
 - Don't вводить светлую тему или второй акцентный цвет: измеренная палитра тёмная и содержит один акцент.
 - Don't использовать альфа-прозрачность и размытые тени для цветов темы: глубина строится на непрозрачных слоях и смещённой тени панели.
-- Don't путать кнопку с карточкой: у кнопки высота 44px и горизонтальные отступы 24px, у карточки внутренний отступ 24px по всем сторонам.
+- Don't путать кнопку с карточкой: у CTA-кнопки высота 44px и горизонтальные отступы 24px, у демо-кнопок базовая высота 44px (сервисная строка может расти), у карточки внутренний отступ 24px по всем сторонам.
 - Don't полагаться только на hover: выбранное состояние контролов демо задаётся `aria-pressed`, а фокус должен оставаться видимым с клавиатуры.
