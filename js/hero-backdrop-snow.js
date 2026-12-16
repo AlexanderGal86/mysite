@@ -3,8 +3,8 @@ import { COLOR, DEFAULT_SEED, PIXEL_SCALE, arcGeometry, hashPixel } from './hero
 
 const SPARKS_PER_MEGAPIXEL = 2400;
 const SPARK_FADE_IN = 0.15;
-const SPARK_LIFE_MIN = 3.2;
-const SPARK_LIFE_SPAN = 4.8;
+const SPARK_LIFE_MIN = 6.4;
+const SPARK_LIFE_SPAN = 9.6;
 const SPARK_RISE_MIN = 40;
 const SPARK_RISE_SPAN = 110;
 const WANDER_MIN = 8;

@@ -21,16 +21,19 @@ const DITHER_STEPS = 4;
 const PLUM_FADE_IN = 5;
 const PLUM_CORE_START = 0.68;
 const PLUM_CORE_SLOPE = 3.2;
-const STAR_DENSITY_DIVISOR = 3;
+const STAR_BASE_DENSITY = 0.033;
+const STAR_SPRAY_DENSITY = 0.15;
+const STAR_DENSITY_DIVISOR = 6;
+const STAR_DIAMETER = 3;
+const STAR_SALT = 0x5bd1e995;
 
-const random = { chance: 0, brightness: 0, noise: 0 };
+const random = { chance: 0, noise: 0 };
 const shade = { red: 0, green: 0, blue: 0, pulse: 0, phase: 0 };
 const sky = { red: 0, green: 0, blue: 0, star: 0 };
 const wave = new Int16Array(256);
 
 function splitHash(h) {
   random.chance = (h & 1023) / 1024;
-  random.brightness = ((h >>> 10) & 1023) / 1023;
   random.noise = ((h >>> 20) & 255) / 255 - 0.5;
 }
 
@@ -40,22 +43,18 @@ function glowLift(time) {
   return GLOW_LIFT_BASE + GLOW_LIFT_AMPLITUDE * Math.sin((time / GLOW_PERIOD) * Math.PI * 2);
 }
 
-// Цвет неба без гало на высоте above над каймой: звёзды гуще и ярче у каймы, зерно ±10 уровней;
-// в тихих зонах (calm = 0) звёзд нет. random уже разделён вызовом splitHash.
-function skyTone(above, calm) {
-  const density = (0.033 + 0.15 * falloff(above, DECAY.spray)) / STAR_DENSITY_DIVISOR;
-  sky.star = random.chance < density * calm
-    ? (0.55 + 0.45 * random.brightness) * (0.55 + 0.45 * falloff(above, DECAY.twinkle)) * calm
-    : 0;
+// Цвет неба: звёздная яркость уже посчитана полем звёзд (с затуханием у масок), зерно ±10 уровней.
+function skyTone(star) {
   const grain = random.noise * 10;
+  sky.star = star;
   sky.red = COLOR.base[0] + COLOR.star[0] * sky.star + grain;
   sky.green = COLOR.base[1] + COLOR.star[1] * sky.star + grain;
   sky.blue = COLOR.base[2] + COLOR.star[2] * sky.star + grain;
 }
 
-// Небо над каймой: в базовом поле только звёзды и зерно; гало и дизеризация — в полосе (createBand/paintRays).
-function shadeSky(above, calm) {
-  skyTone(above, calm);
+// Небо над каймой: в базовом поле звёзды и зерно; гало и дизеризация — в полосе (createBand/paintRays).
+function shadeSky(star) {
+  skyTone(star);
   shade.red = sky.red;
   shade.green = sky.green;
   shade.blue = sky.blue;
@@ -79,12 +78,12 @@ function shadeSun(depth, calm) {
 }
 
 // Один пиксель в CSS-координатах: знак расстояния до круга решает, небо это или свечение.
-function shadePixel(px, py, arc, calmSun, calmDecor, h) {
+function shadePixel(px, py, field, star, h) {
   splitHash(h);
-  shade.phase = Math.round(255 * Math.min(1, Math.max(0, arc.mirrored ? 1 - px / arc.endX : px / arc.endX)));
-  const depth = arc.radius - Math.hypot(px - arc.cx, py - arc.cy);
-  if (depth < 0) shadeSky(-depth, calmDecor);
-  else shadeSun(depth, calmSun);
+  shade.phase = Math.round(255 * Math.min(1, Math.max(0, field.arc.mirrored ? 1 - px / field.arc.endX : px / field.arc.endX)));
+  const depth = field.arc.radius - Math.hypot(px - field.arc.cx, py - field.arc.cy);
+  if (depth < 0) shadeSky(star);
+  else shadeSun(depth, quietFade(px, py, field.quiet));
 }
 
 function shadeBackdropPixel(x, y, field) {
@@ -92,7 +91,7 @@ function shadeBackdropPixel(x, y, field) {
   const py = (y + 0.5) / field.scale;
   const scanline = y % 3 === 2 ? 0.9 : 1;
   const i = y * field.width + x;
-  shadePixel(px, py, field.arc, quietFade(px, py, field.quiet), quietFade(px, py, field.avoided), hashPixel(x, y, field.seed));
+  shadePixel(px, py, field, field.stars[i] / 255, hashPixel(x, y, field.seed));
   field.base[i * 3] = Math.min(255, Math.max(0, shade.red * scanline));
   field.base[i * 3 + 1] = Math.min(255, Math.max(0, shade.green * scanline));
   field.base[i * 3 + 2] = Math.min(255, Math.max(0, shade.blue * scanline));
@@ -106,7 +105,50 @@ function fillBase(field) {
   }
 }
 
-// Поле фона: базовый цвет, сила «дыхания» и фаза волны на пиксель; строится один раз на размер.
+// Радиус спрайта звезды в пикселях холста: 3×3 при scale 1, ~3 CSS px на других масштабах.
+function starRadius(scale) {
+  return Math.max(0, Math.round((STAR_DIAMETER * scale - 1) / 2));
+}
+
+function addStarPixel(x, y, field, brightness) {
+  if (x < 0 || x >= field.width || y < 0 || y >= field.height) return;
+  const calm = quietFade((x + 0.5) / field.scale, (y + 0.5) / field.scale, field.avoided);
+  const i = y * field.width + x;
+  field.stars[i] = Math.max(field.stars[i], Math.round(255 * brightness * calm));
+}
+
+function stampStar(x, y, radius, field, brightness) {
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) addStarPixel(x + dx, y + dy, field, brightness);
+  }
+}
+
+// Детерминированный центр звезды в ячейке: не чаще одной на ячейку, спрайт не наезжает на соседей.
+function plantStar(field, col, row, cell, radius) {
+  const h = hashPixel(col, row, field.seed ^ STAR_SALT);
+  const x = col * cell + radius + ((h >>> 10) % 3);
+  const y = row * cell + radius + ((h >>> 12) % 3);
+  if (x >= field.width || y >= field.height) return;
+  const px = (x + 0.5) / field.scale;
+  const py = (y + 0.5) / field.scale;
+  const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
+  if (above < 0) return;
+  const density = (STAR_BASE_DENSITY + STAR_SPRAY_DENSITY * falloff(above, DECAY.spray)) / (STAR_DENSITY_DIVISOR * Math.max(1, field.scale * field.scale));
+  if ((h & 1023) / 1024 >= density * cell * cell) return;
+  const brightness = (0.55 + 0.45 * (((h >>> 14) & 1023) / 1023)) * (0.55 + 0.45 * falloff(above, DECAY.twinkle));
+  stampStar(x, y, radius, field, brightness);
+}
+
+function createStars(field) {
+  const radius = starRadius(field.scale);
+  const cell = radius * 2 + 4;
+  field.stars = new Uint8Array(field.width * field.height);
+  for (let row = 0; row * cell < field.height; row += 1) {
+    for (let col = 0; col * cell < field.width; col += 1) plantStar(field, col, row, cell, radius);
+  }
+}
+
+// Поле фона: базовый цвет, звёздная карта, сила «дыхания» и фаза волны на пиксель; строится один раз на размер.
 // quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд и гало; plates — плашки сцены, без звёзд и plum.
 export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFAULT_SEED, quiet = [], plates = [] } = {}) {
   const avoided = plates.length ? [...quiet, ...plates] : quiet;
@@ -116,6 +158,7 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
   const pulse = new Uint8Array(count);
   const phase = new Uint8Array(count);
   const field = { width, height, scale, seed, quiet, avoided, arc, base, pulse, phase };
+  createStars(field);
   fillBase(field);
   field.band = createBand(field);
   return field;
@@ -151,7 +194,7 @@ function bandEntry(x, y, field) {
   const cell = ditherCell(x, y, field.seed);
   const calmDecor = quietFade(px, py, field.avoided);
   splitHash(hashPixel(x, y, field.seed));
-  skyTone(above, calmDecor);
+  skyTone(field.stars[y * field.width + x] / 255);
   return [
     (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue,
     y % 3 === 2 ? 0.9 : 1, cell.threshold, cell.plum ? 1 : 0,

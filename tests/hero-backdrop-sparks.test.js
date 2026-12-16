@@ -66,16 +66,16 @@ describe('фон героя — снежинки: распределение, с
     assert.deepEqual(masked.sparks.map((spark) => spark.x), field.sparks.map((spark) => spark.x));
   });
 
-  test('срок жизни снежинок удвоен до 3.2–8 с: движение и блуждание вдвое медленнее', () => {
+  test('срок жизни снежинок удвоен до 6.4–16 с: движение и блуждание вдвое медленнее', () => {
     const field = createSnowField(500, 300, { scale: 0.5, seed: 7 });
     const lives = field.sparks.map((spark) => spark.life);
-    assert.ok(Math.min(...lives) >= 3.2 && Math.max(...lives) <= 8, `срок жизни вне 3.2–8 с: ${Math.min(...lives)}–${Math.max(...lives)}`);
-    assert.ok(Math.min(...lives) < 3.6 && Math.max(...lives) > 7.5, `диапазон сроков жизни сузился: ${Math.min(...lives)}–${Math.max(...lives)}`);
-    assert.match(snowSource, /const SPARK_LIFE_MIN = 3\.2;/u);
-    assert.match(snowSource, /const SPARK_LIFE_SPAN = 4\.8;/u);
-    const spark = { ...syntheticSpark(field.arc), life: 8 };
+    assert.ok(Math.min(...lives) >= 6.4 && Math.max(...lives) <= 16, `срок жизни вне 6.4–16 с: ${Math.min(...lives)}–${Math.max(...lives)}`);
+    assert.ok(Math.min(...lives) < 7.2 && Math.max(...lives) > 15.5, `диапазон сроков жизни сузился: ${Math.min(...lives)}–${Math.max(...lives)}`);
+    assert.match(snowSource, /const SPARK_LIFE_MIN = 6\.4;/u);
+    assert.match(snowSource, /const SPARK_LIFE_SPAN = 9\.6;/u);
+    const spark = { ...syntheticSpark(field.arc), life: 16 };
     const slow = sparkPosition(spark, 400).rise;
-    const fast = sparkPosition({ ...spark, life: 4 }, 400).rise;
+    const fast = sparkPosition({ ...spark, life: 8 }, 400).rise;
     assert.ok(fast > slow * 1.8, `скорость подъёма не замедлилась вдвое: ${fast} против ${slow}`);
   });
 

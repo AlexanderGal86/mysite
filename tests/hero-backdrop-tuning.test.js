@@ -60,6 +60,48 @@ function clearSkyStars(image) {
   return stars;
 }
 
+function renderField(width, height, options = {}, time = 0) {
+  const field = createBackdrop(width, height, options);
+  const image = { width, height, data: new Uint8ClampedArray(width * height * 4) };
+  paintBackdrop(image, field, time);
+  return { field, image };
+}
+
+function litPixel(image, x, y) {
+  const at = (y * image.width + x) * 4;
+  return luminance([image.data[at], image.data[at + 1], image.data[at + 2]]) > 0.05;
+}
+
+function blobSize(image, start, seen, bounds) {
+  const queue = [start];
+  seen.add(start.y * image.width + start.x);
+  const span = { left: start.x, right: start.x, top: start.y, bottom: start.y, count: 0 };
+  while (queue.length) {
+    const { x, y } = queue.pop();
+    span.count += 1;
+    span.left = Math.min(span.left, x); span.right = Math.max(span.right, x);
+    span.top = Math.min(span.top, y); span.bottom = Math.max(span.bottom, y);
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const nx = x + dx; const ny = y + dy; const key = ny * image.width + nx;
+      if (nx < bounds.x0 || nx >= bounds.x1 || ny < bounds.y0 || ny >= bounds.y1 || seen.has(key) || !litPixel(image, nx, ny)) continue;
+      seen.add(key); queue.push({ x: nx, y: ny });
+    }
+  }
+  return { width: span.right - span.left + 1, height: span.bottom - span.top + 1, count: span.count };
+}
+
+function starBlobs(image, bounds) {
+  const seen = new Set();
+  const blobs = [];
+  for (let y = bounds.y0; y < bounds.y1; y += 1) {
+    for (let x = bounds.x0; x < bounds.x1; x += 1) {
+      const key = y * image.width + x;
+      if (!seen.has(key) && litPixel(image, x, y)) blobs.push(blobSize(image, { x, y }, seen, bounds));
+    }
+  }
+  return blobs;
+}
+
 describe('фон героя — настройка свечения и звёзд', () => {
   test('свечение мерцает вдвое быстрее: дыхание 4 с, гало 2.5 с; кадр повторяется через 20 с', () => {
     assert.match(fieldSource, /const BREATH_PERIOD = 4000;/u);
@@ -88,10 +130,42 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(maxBlue >= 240 && maxBlue <= 254, `яркость гало вне диапазона без клиппинга: ${maxBlue}`);
   });
 
-  test('звёзды втрое реже: плотность в skyTone разделена на 3, звёзды в чистом небе остаются', () => {
-    assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 3;/u);
+  test('звёзды ещё вдвое реже: делитель 6, плотность неба вдвое ниже прежней', () => {
+    assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 6;/u);
     const { image } = renderFixture(7, 0);
     const stars = clearSkyStars(image);
-    assert.ok(stars >= 1800 && stars <= 2800, `звёзд в чистом небе не втрое меньше: ${stars}`);
+    assert.ok(stars >= 900 && stars <= 1400, `звёзд в чистом небе не вдвое меньше прежнего: ${stars}`);
+  });
+
+  test('звёзды — спрайты 3×3 при scale 1: детерминированные, без одиночных пикселей', () => {
+    assert.match(fieldSource, /const STAR_DIAMETER = 3;/u);
+    assert.match(fieldSource, /shadePixel\(px, py, field, field\.stars\[i\] \/ 255/u);
+    assert.match(fieldSource, /skyTone\(field\.stars\[y \* field\.width \+ x\] \/ 255\);/u);
+    const { field, image } = renderField(400, 400, { scale: 1, seed: 7 });
+    const blobs = starBlobs(image, { x0: 0, y0: 0, x1: 390, y1: 60 });
+    assert.ok(blobs.length >= 200 && blobs.length <= 360, `звёзд в полосе неба слишком мало или много: ${blobs.length}`);
+    assert.ok(blobs.every((blob) => blob.width === 3 && blob.height === 3 && blob.count === 9), `звёзды не спрайты 3×3: ${JSON.stringify(blobs.find((b) => b.width !== 3 || b.height !== 3 || b.count !== 9))}`);
+    const repeat = renderField(400, 400, { scale: 1, seed: 7 });
+    const other = renderField(400, 400, { scale: 1, seed: 8 });
+    assert.deepEqual([...field.stars], [...repeat.field.stars], 'звёзды не детерминированы по seed');
+    assert.notDeepEqual([...field.stars], [...other.field.stars], 'другой seed не меняет звёзды');
+  });
+
+  test('спрайты звёзд не появляются под тихими зонами и плашками, вне масок звёзды есть', () => {
+    const quiet = [{ left: 20, top: 20, right: 180, bottom: 140 }];
+    const plates = [{ left: 180, top: 20, right: 380, bottom: 140 }];
+    const { field, image } = renderField(400, 400, { scale: 1, seed: 7, quiet, plates });
+    let maskedMax = 0;
+    let maskedStarMap = 0;
+    for (let y = 20; y < 60; y += 1) {
+      for (let x = 20; x < 380; x += 1) {
+        maskedMax = Math.max(maskedMax, luminance([image.data[(y * 400 + x) * 4], image.data[(y * 400 + x) * 4 + 1], image.data[(y * 400 + x) * 4 + 2]]));
+      }
+    }
+    for (let y = 20; y < 140; y += 1) for (let x = 20; x < 380; x += 1) maskedStarMap += field.stars[y * 400 + x];
+    assert.ok(maskedMax < 0.012, `под тихой зоной или плашкой есть звёзды: ${maskedMax}`);
+    assert.equal(maskedStarMap, 0, 'карта звёзд не очищена под тихими зонами и плашками');
+    const starsOutside = [...field.stars.slice(0, 20 * 400)].filter((value) => value > 0).length;
+    assert.ok(starsOutside > 100, `вне масок звёзд слишком мало: ${starsOutside}`);
   });
 });
