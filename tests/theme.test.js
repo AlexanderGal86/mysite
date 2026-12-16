@@ -69,4 +69,15 @@ describe('story: e01s01 — тема css/theme.css', () => {
     assert.match(theme, /\.hero__stage \.preview > \.label\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
     assert.match(theme, /\.hero__stage \.scheme\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
   });
+
+  test('акцентная строка заголовка бирюзовая, UI-акцент остаётся --color-accent; plum не попадает в тему', () => {
+    assert.match(theme, /\.hero__accent\s*\{[^}]*display: block;[^}]*color: var\(--color-accent\)/u);
+    assert.match(theme, /--color-accent:\s*#2fd3bd;/u);
+    assert.doesNotMatch(theme, /#600b2f|rgb\(96,\s*11,\s*47\)/iu);
+  });
+
+  test('сцена героя: моноширинные подписи панели и hairline-рамка панели из переменных темы', () => {
+    assert.match(theme, /\.hero__stage \.panel\s*\{[^}]*border: 1px solid var\(--color-border\)/u);
+    assert.match(theme, /\.hero__stage \.panel__title,\s*\.hero__stage \.panel__tag\s*\{[^}]*font-family: var\(--font-mono\)/u);
+  });
 });
