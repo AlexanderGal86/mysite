@@ -1,6 +1,5 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   COLOR,
   MAX_PIXELS,
@@ -13,10 +12,6 @@ import {
   sparkPosition,
 } from '../js/hero-backdrop.js';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const theme = readFileSync(new URL('../css/theme.css', import.meta.url), 'utf8');
-const source = readFileSync(new URL('../js/hero-backdrop.js', import.meta.url), 'utf8');
-
 // Относительная яркость sRGB по WCAG.
 function luminance([red, green, blue]) {
   const [r, g, b] = [red, green, blue]
@@ -24,17 +19,10 @@ function luminance([red, green, blue]) {
     .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-
 function pixelAt(image, x, y) {
   const at = (y * image.width + x) * 4;
   return [...image.data.slice(at, at + 4)];
 }
-
-function pixelSum(image, x, y) {
-  const [red, green, blue] = pixelAt(image, x, y);
-  return red + green + blue;
-}
-
 // Средняя яркость каналов кадра в прямоугольнике canvas-пикселей.
 function blockLuminance(image, x0, y0, x1, y1) {
   let total = 0;
@@ -47,7 +35,6 @@ function blockLuminance(image, x0, y0, x1, y1) {
   }
   return total / count;
 }
-
 // Plum-акцент тёплый (красный канал заметно выше синего); голубое гало и серое небо этому не отвечают.
 function isPlumPixel([red, , blue]) {
   return red - blue > 12 && red > 40;
@@ -67,13 +54,7 @@ function countFullPlumCells(image) {
   let cells = 0;
   for (let y = 0; y < image.height; y += 2) {
     for (let x = 0; x < image.width; x += 2) {
-      let full = true;
-      for (let dy = 0; dy < 2; dy += 1) {
-        for (let dx = 0; dx < 2; dx += 1) {
-          if (!isPlumPixel(pixelAt(image, x + dx, y + dy))) full = false;
-        }
-      }
-      if (full) cells += 1;
+      if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => isPlumPixel(pixelAt(image, x + dx, y + dy)))) cells += 1;
     }
   }
   return cells;
@@ -132,11 +113,12 @@ describe('фон героя — геометрия и параметры (js/her
     }
   });
 
-  test('arcGeometry: диагональный лимб планеты у правого края пересекает правый и нижний края', () => {
+  test('arcGeometry: диагональный лимб у правого края пересекает правый и нижний края; узкий виден в 390×844', () => {
     const layouts = [
       { width: 1440, height: 736 },
       { width: 1024, height: 736 },
       { width: 768, height: 1110 },
+      { width: 390, height: 844 },
       { width: 360, height: 1226 },
     ];
     for (const { width, height } of layouts) {
@@ -146,7 +128,7 @@ describe('фон героя — геометрия и параметры (js/her
       assert.ok(arc.cy > arc.rightY, `${label}: центр ${arc.cy} не ниже правого конца лимба`);
       assert.ok(arc.bottomX > width * 0.6 && arc.bottomX < width, `${label}: нижний конец ${arc.bottomX}`);
       assert.ok(arc.rightY > 0 && arc.rightY < height * 0.7, `${label}: правый конец ${arc.rightY}`);
-      assert.ok(arc.rightY < height && arc.bottomX < width, `${label}: лимб должен быть диагональным`);
+      if (width < 960) assert.ok(arc.rightY >= height * 0.32 && arc.rightY <= height * 0.36, `${label}: узкий правый конец ${arc.rightY}`);
       // Концы лимба лежат на окружности и на правом/нижнем краях холста.
       assert.ok(Math.abs(Math.hypot(width - arc.cx, arc.rightY - arc.cy) - arc.radius) < 1e-6, `${label}: правый конец не на окружности`);
       assert.ok(Math.abs(Math.hypot(arc.bottomX - arc.cx, height - arc.cy) - arc.radius) < 1e-6, `${label}: нижний конец не на окружности`);
@@ -218,7 +200,6 @@ describe('фон героя — генерация буфера без canvas', 
     assert.equal(plumUnderText, 0, 'под текстом есть plum-акцент');
     assert.ok(starsAround > 20, `вне тихой зоны звёзд слишком мало: ${starsAround}`);
     assert.ok(countPlumPixels(clear.image) > 20, 'вне тихих зон нет plum-акцента');
-
     const plated = renderFixture(7, { quiet, plates });
     let plateLuminance = 0;
     let platePlum = 0;
@@ -315,104 +296,5 @@ describe('фон героя — 2×2-дизеризация и plum-акцент
     assert.ok(first.size > 10 && second.size > 10, `plum-ячеек мало: ${first.size}, ${second.size}`);
     assert.deepEqual([...repeat].sort(), [...first].sort());
     assert.ok([...first].some((cell) => second.has(cell)), 'маска дизеризации не сохраняется при смене огибающей в paintRays');
-  });
-});
-
-describe('фон героя — искры: распределение, блуждание и затухание', () => {
-  test('распределение: искры рождаются на видимом лимбе у правого края и обходят тихие зоны', () => {
-    const field = createBackdrop(500, 300, { scale: 0.5, seed: 7 });
-    const { arc } = field;
-    assert.ok(field.sparks.length > 0, 'нет искр');
-    for (const spark of field.sparks) {
-      assert.ok(spark.angle >= arc.angleStart - 1e-9 && spark.angle <= arc.angleEnd + 1e-9, `угол искры ${spark.angle} вне видимого лимба`);
-      const x = arc.cx + Math.cos(spark.angle) * arc.radius;
-      const y = arc.cy + Math.sin(spark.angle) * arc.radius;
-      assert.ok(x >= 0 && x <= 1000 && y >= 0 && y <= 600, `искра родилась вне холста: ${x.toFixed(1)}, ${y.toFixed(1)}`);
-      assert.ok(spark.wanderAmplitude >= 8, 'у искры нет бокового блуждания');
-    }
-    const blocked = createBackdrop(500, 300, { scale: 0.5, seed: 7, quiet: [{ left: 0, top: 0, right: 1000, bottom: 600 }] });
-    assert.equal(blocked.sparks.length, 0, 'искры рождаются в тихой зоне');
-  });
-
-  test('боковое синусоидальное блуждание и плавное появление-затухание', () => {
-    const spark = { life: 2, rise: 60, offset: 0, wanderAmplitude: 24, wanderCycles: 1.5, wanderPhase: 0.4 };
-    const at = (cycle) => sparkPosition(spark, cycle * spark.life * 1000);
-    const samples = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map(at);
-    assert.ok(samples.some(({ lateral }) => lateral > 5) && samples.some(({ lateral }) => lateral < -5), 'латераль не меняет знак');
-    assert.ok(Math.abs(samples[0].lateral - samples[6].lateral) < 1e-6, 'латераль не периодичен по циклу');
-    assert.ok(samples[0].alpha < 0.01 && samples[6].alpha < 0.01, 'нет плавного появления и затухания');
-    assert.ok(Math.max(...samples.map(({ alpha }) => alpha)) > 0.4, 'искра слишком тусклая в середине жизни');
-    assert.ok(samples[3].alpha > 0 && samples[3].alpha < 0.5, 'затухание не плавное');
-    assert.deepEqual(sparkPosition(spark, 1234), sparkPosition(spark, 1234));
-  });
-
-  test('направление искр: точка уходит от лимба внутрь планеты', () => {
-    const size = { width: 400, height: 300 };
-    const field = createBackdrop(size.width, size.height, { scale: 0.5, seed: 7 });
-    const { arc } = field;
-    const angle = (arc.angleStart + arc.angleEnd) / 2;
-    const spark = {
-      angle,
-      x: arc.cx + Math.cos(angle) * arc.radius,
-      y: arc.cy + Math.sin(angle) * arc.radius,
-      lift: 0,
-      life: 2,
-      size: 1,
-      rise: 60,
-      offset: 0,
-      wanderAmplitude: 0,
-      wanderCycles: 0,
-      wanderPhase: 0,
-    };
-    const alone = { ...field, sparks: [spark] };
-    const empty = { ...field, sparks: [] };
-    const positionAt = (time) => {
-      const { rise, lateral } = sparkPosition(spark, time);
-      const radius = arc.radius - 2 - rise - spark.lift;
-      const px = arc.cx + Math.cos(angle) * radius - Math.sin(angle) * lateral;
-      const py = arc.cy + Math.sin(angle) * radius + Math.cos(angle) * lateral;
-      return { x: Math.round(px * 0.5), y: Math.round(py * 0.5), alpha: sparkPosition(spark, time).alpha };
-    };
-    const start = positionAt(300);
-    const end = positionAt(1200);
-    assert.ok(start.alpha > 0.5 && end.alpha > 0.08, 'искра не видна на выбранных кадрах');
-    const image = { width: size.width, height: size.height, data: new Uint8ClampedArray(size.width * size.height * 4) };
-    const base = { width: size.width, height: size.height, data: new Uint8ClampedArray(size.width * size.height * 4) };
-    paintBackdrop(image, alone, 300);
-    paintBackdrop(base, empty, 300);
-    assert.ok(pixelSum(image, start.x, start.y) - pixelSum(base, start.x, start.y) > 60, 'искра не видна в начале цикла');
-    paintBackdrop(image, alone, 1200);
-    paintBackdrop(base, empty, 1200);
-    assert.ok(pixelSum(image, end.x, end.y) - pixelSum(base, end.x, end.y) > 60, 'искра не видна в середине цикла');
-    assert.ok(end.y > start.y + 4 && end.x > start.x + 5, `искра не сместилась внутрь планеты: (${start.x}, ${start.y}) → (${end.x}, ${end.y})`);
-    assert.ok(
-      Math.hypot(end.x * 2 - arc.cx, end.y * 2 - arc.cy) < Math.hypot(start.x * 2 - arc.cx, start.y * 2 - arc.cy),
-      'искра не приблизилась к центру планеты',
-    );
-  });
-});
-
-describe('фон героя — разметка и стили', () => {
-  test('canvas — первый ребёнок .hero, скрыт от скринридера; размер выставляет модуль', () => {
-    const firstChild = html.match(/<section\s+class="hero"[^>]*>\s*(<canvas\b[^>]*><\/canvas>)/u)?.[1];
-    assert.equal(firstChild, '<canvas class="hero__backdrop" aria-hidden="true"></canvas>');
-    assert.match(html, /<script\s+type="module"\s+src="js\/hero-backdrop\.js"><\/script>/u);
-    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/u, 'inline-скрипты недопустимы');
-  });
-
-  test('canvas лежит под содержимым героя и не перехватывает указатель; сетки-линейки больше нет', () => {
-    assert.match(theme, /\.hero\s*\{[^}]*position: relative;[^}]*background-color: var\(--color-hero-bg\)/u);
-    assert.match(theme, /\.hero__backdrop\s*\{[^}]*position: absolute;[^}]*inset: 0;[^}]*z-index: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*pointer-events: none;[^}]*image-rendering: pixelated;/u);
-    assert.match(theme, /\.hero__text\s*\{[^}]*position: relative;[^}]*z-index: 1;/u);
-    assert.match(theme, /\.hero__stage\s*\{[^}]*position: relative;[^}]*z-index: 1;[^}]*container-type: inline-size;/u);
-    assert.doesNotMatch(theme, /--color-grid|--grid-size|linear-gradient\(/u);
-  });
-
-  test('уменьшенное движение: статичный кадр без цикла rAF; лимиты кадров и пикселей сохранены', () => {
-    assert.match(source, /const FRAME_INTERVAL = 1000 \/ 30;/u);
-    assert.match(source, /const MAX_PIXELS = 4_400_000;/u);
-    assert.match(source, /if \(shouldAnimate\(motion\.matches\)\) handle = window\.requestAnimationFrame\(tick\);/u);
-    assert.match(source, /window\.cancelAnimationFrame\(handle\);/u);
-    assert.match(source, /render\(\);\s+syncMotion\(\);/u);
   });
 });

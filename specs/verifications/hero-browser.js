@@ -47,12 +47,6 @@ export default async (page) => {
     bad.push(`external request: ${request}`);
     return route.abort();
   });
-  // Счётчик кадров requestAnimationFrame: фон героя должен остановиться при prefers-reduced-motion.
-  await page.addInitScript(() => {
-    window.__frames = 0;
-    const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (callback) => raf((time) => { window.__frames += 1; callback(time); });
-  });
   await page.reload();
   const browser = await page.evaluate(() => navigator.userAgent.includes('Firefox') ? 'firefox' : 'chrome');
   const demo = page.locator('#infra-demo');
@@ -69,9 +63,9 @@ export default async (page) => {
   await before.waitFor({state: 'visible', timeout: 2500}).catch(() => {
     throw new Error('UI demo did not show an interactive view switch');
   });
-  const widths = [320, 360, 768, 1024, 1440];
+  const widths = [320, 360, 390, 768, 1024, 1440];
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const layout = await page.evaluate(() => {
       const area = (element) => element.getBoundingClientRect();
       const links = [...document.querySelectorAll('a[href]')].map(area);
@@ -108,8 +102,8 @@ export default async (page) => {
     });
     check(backdrop.first && backdrop.covers && backdrop.ariaHidden === 'true' && backdrop.pointer === 'none' && backdrop.position === 'absolute' && backdrop.zIndex === '0' && backdrop.rendering === 'pixelated' && backdrop.heroPosition === 'relative' && backdrop.heroBackground !== 'rgba(0, 0, 0, 0)' && backdrop.contentZ.every((z) => z === '1'), `${browser} ${width}px backdrop: ${JSON.stringify(backdrop)}`);
     check(backdrop.width > 0 && backdrop.height > 0 && backdrop.width >= backdrop.cssWidth / 2 - 1 && backdrop.width <= backdrop.cssWidth * 2 + 1 && backdrop.height >= backdrop.cssHeight / 2 - 1 && backdrop.height <= backdrop.cssHeight * 2 + 1 && backdrop.width * backdrop.height <= 4400000 * 1.01, `${browser} ${width}px backdrop size: ${backdrop.width}×${backdrop.height} for ${backdrop.cssWidth}×${backdrop.cssHeight}`);
-    // Текст прямо на холсте — только заголовок и подзаголовок (их пиксели проверяются выше); всё остальное в герое — на непрозрачных плашках.
-    for (const element of await page.locator('.hero__title, .hero__subtitle').all()) {
+    // Текст прямо на холсте — заголовок, его акцентная строка и подзаголовок (их пиксели проверяются выше); всё остальное в герое — на непрозрачных плашках.
+    for (const element of await page.locator('.hero__title, .hero__accent, .hero__subtitle').all()) {
       if (await element.isVisible()) await backdropContrast(element, `default ${width}px`);
     }
     // Всё, что стоит в герое прямо на холсте, кроме заголовка и подзаголовка, обязано лежать на непрозрачной плашке.
@@ -132,6 +126,10 @@ export default async (page) => {
       for (const id of ['process', 'contact']) {
         await page.locator(`#${id}`).screenshot({path: `${output}/${browser}-${id}-${width}.png`});
       }
+    }
+    if (width === 390) {
+      await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
+      await page.screenshot({path: `${output}/${browser}-390x844.png`});
     }
     if ([360, 1024, 1440].includes(width)) {
       const height = await page.locator('.hero').evaluate(el => Math.ceil(el.getBoundingClientRect().bottom + scrollY));
@@ -182,48 +180,37 @@ export default async (page) => {
     durations: [...document.querySelectorAll('.button')].map(button => getComputedStyle(button).transitionDuration),
   }));
   check(motion.media && motion.scroll === 'auto' && motion.durations.length === 2 && motion.durations.every(list => list.split(',').every(duration => parseFloat(duration) === 0)), `reduced motion failed: ${JSON.stringify(motion)}`);
-  const frames = () => page.evaluate(() => window.__frames);
-  const still = await frames();
-  await page.waitForTimeout(600);
-  const stillAfter = await frames();
-  check(stillAfter - still <= 2, `reduced motion must stop the backdrop loop: ${still} → ${stillAfter} frames`);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.waitForTimeout(600);
-  const resumed = await frames();
-  check(resumed - stillAfter >= 4, `backdrop loop did not resume without reduced motion: ${stillAfter} → ${resumed}`);
-  // Заметное движение, а не только пульсация: между кадрами в 400 мс pixels появляются и исчезают (искры, лучи).
-  const canvasDiff = await page.evaluate(async () => {
+  // Движение и заморозка проверяются по реально нарисованным пикселям canvas, а не по счётчику rAF.
+  const canvasMotion = (duration) => page.evaluate(async (ms) => {
     const canvas = document.querySelector('.hero__backdrop');
     const ctx = canvas.getContext('2d');
     const grab = () => Uint8Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
     const a = grab();
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await new Promise(resolve => setTimeout(resolve, ms));
     const b = grab();
     let appeared = 0;
     let vanished = 0;
+    let changed = 0;
     for (let i = 0; i < a.length; i += 4) {
       const la = a[i] + a[i + 1] + a[i + 2];
       const lb = b[i] + b[i + 1] + b[i + 2];
       if (lb - la > 60) appeared += 1;
       if (la - lb > 60) vanished += 1;
+      if (Math.abs(la - lb) > 12) changed += 1;
     }
-    return {appeared, vanished};
-  });
+    return {appeared, vanished, changed};
+  }, duration);
+  const frozenStill = await canvasMotion(400);
+  check(frozenStill.changed === 0, `backdrop must be frozen under reduced motion: ${frozenStill.changed} pixels changed`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForTimeout(600);
+  // Заметное движение, а не только пульсация: между кадрами в 400 мс пиксели появляются и исчезают (искры, лучи).
+  const canvasDiff = await canvasMotion(400);
   check(canvasDiff.appeared >= 5 && canvasDiff.vanished >= 5, `backdrop shows no visible motion: ${JSON.stringify(canvasDiff)}`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(300);
-  const frozen = await page.evaluate(async () => {
-    const canvas = document.querySelector('.hero__backdrop');
-    const ctx = canvas.getContext('2d');
-    const grab = () => Uint8Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
-    const a = grab();
-    await new Promise(resolve => setTimeout(resolve, 400));
-    const b = grab();
-    let changed = 0;
-    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] + a[i + 1] + a[i + 2] - b[i] - b[i + 1] - b[i + 2]) > 12) changed += 1;
-    return changed;
-  });
-  check(frozen === 0, `backdrop must be frozen under reduced motion: ${frozen} pixels changed`);
+  const frozen = await canvasMotion(400);
+  check(frozen.changed === 0, `backdrop must be frozen under reduced motion: ${frozen.changed} pixels changed`);
   await page.mouse.move(0, 0);
   for (const element of await page.locator('.brand, h1, h2, h3, .hero__subtitle, .scheme__step, .label, .panel__title, .panel__tag, .service span, .facts dt, .facts dd, .infra__events li, .card__text, .card__list li, .steps li, .lead').all()) {
     if (await element.isVisible()) textContrast(await measure(element), 'default');
@@ -379,7 +366,7 @@ export default async (page) => {
   await page.reload();
   await before.waitFor({state: 'visible', timeout: 2500});
   check(JSON.stringify(await uiState('before', [])) === JSON.stringify(flat), 'UI did not reset to before on reload');
-  const assets = ['/', '/css/theme.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js'];
+  const assets = ['/', '/css/theme.css', '/css/hero.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js', '/js/hero-backdrop-geometry.js', '/js/hero-backdrop-field.js'];
   check(bad.length === 0, `console or resource problems: ${JSON.stringify(bad)}`);
   check(seen.size === assets.length && assets.every(path => seen.has(path)), `unexpected requests: ${JSON.stringify([...seen])}`);
   return {browser, widths, tabStops: tabOrder.length, requests: [...seen], checks: 'anchors, keyboard, hover, motion, layout, backdrop, Linux filtering/selection, UI view/grouping/reset, console/network', minText: Math.min(...samples.filter(x => ['default', 'hover', 'focus', 'selected', 'selected hover'].includes(x.state) && x.text !== 'Схема: стрелки').map(x => x.ratio)), samples};

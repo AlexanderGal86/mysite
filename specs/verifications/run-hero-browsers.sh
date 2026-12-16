@@ -18,8 +18,9 @@ trap cleanup EXIT
 mkdir -p "$out" "$scratch/www/css"
 cp -- "$repo/index.html" "$scratch/www/"
 cp -- "$repo/css/theme.css" "$repo/css/sections.css" "$scratch/www/css/"
-for asset in css/infra-demo.css js/infra-demo.js js/infra-logic.js js/data/infra-data.js \
-             css/ui-demo.css js/ui-demo.js js/ui-demo-logic.js js/data/tasks-data.js js/hero-backdrop.js; do
+for asset in css/hero.css css/infra-demo.css js/infra-demo.js js/infra-logic.js js/data/infra-data.js \
+             css/ui-demo.css js/ui-demo.js js/ui-demo-logic.js js/data/tasks-data.js \
+             js/hero-backdrop.js js/hero-backdrop-geometry.js js/hero-backdrop-field.js; do
   if [[ -f "$repo/$asset" ]]; then
     mkdir -p -- "$scratch/www/${asset%/*}"
     cp -- "$repo/$asset" "$scratch/www/$asset"
@@ -59,7 +60,7 @@ p, browser = sys.argv[1:]
 with open(p) as result:
     record = json.load(result)
 assert record['browser'] == browser
-assert record['widths'] == [320, 360, 768, 1024, 1440]
+assert record['widths'] == [320, 360, 390, 768, 1024, 1440]
 print(browser, record['checks'], f"min text contrast={record['minText']}", f"requests={record['requests']}")
 PY
   timeout 25s playwright-cli -s="$session-nojs" open --browser "$browser" --config "$scratch/$browser-nojs.json" "$url" > "$out/$browser-nojs-open.log" 2>&1
