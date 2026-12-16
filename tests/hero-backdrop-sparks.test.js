@@ -18,6 +18,13 @@ function pixelSum(image, x, y) {
   return image.data[at] + image.data[at + 1] + image.data[at + 2];
 }
 
+// Точка на видимой (верхней) дуге в CSS-координатах по доле ширины героя.
+function arcPoint(arc, fraction) {
+  const x = arc.endX * fraction;
+  const y = arc.cy - Math.sqrt(Math.max(0, arc.radius ** 2 - (x - arc.cx) ** 2));
+  return { x, y, angle: Math.atan2(y - arc.cy, x - arc.cx) };
+}
+
 // Точка искры в CSS-координатах и пикселе буфера; повторяет формулу paintSparks для проверки вклада.
 function sparkPoint(field, spark, time) {
   const { rise, lateral, alpha } = sparkPosition(spark, time);
@@ -28,17 +35,20 @@ function sparkPoint(field, spark, time) {
 }
 
 describe('фон героя — искры: распределение, блуждание и затухание', () => {
-  test('распределение: искры рождаются на видимом лимбе у правого края и обходят тихие зоны и плашки', () => {
+  test('распределение: искры рождаются на нижней дуге по всей ширине героя и обходят тихие зоны и плашки', () => {
     const field = createBackdrop(500, 300, { scale: 0.5, seed: 7 });
     const { arc } = field;
     assert.ok(field.sparks.length > 0, 'нет искр');
+    const thirds = [0, 0, 0];
     for (const spark of field.sparks) {
-      assert.ok(spark.angle >= arc.angleStart - 1e-9 && spark.angle <= arc.angleEnd + 1e-9, `угол искры ${spark.angle} вне видимого лимба`);
-      const x = arc.cx + Math.cos(spark.angle) * arc.radius;
-      const y = arc.cy + Math.sin(spark.angle) * arc.radius;
-      assert.ok(x >= 0 && x <= 1000 && y >= 0 && y <= 600, `искра родилась вне холста: ${x.toFixed(1)}, ${y.toFixed(1)}`);
+      assert.ok(spark.x >= 0 && spark.x <= arc.endX, `искра вне дуги по x: ${spark.x}`);
+      const rim = arcPoint(arc, spark.x / arc.endX);
+      assert.ok(Math.abs(spark.y - rim.y) < 1e-6, `искра не на нижней дуге: ${spark.y} против ${rim.y}`);
+      assert.ok(spark.y > 400 && spark.y < 600, `искра родилась не у нижнего края: ${spark.y.toFixed(1)}`);
       assert.ok(spark.wanderAmplitude >= 8, 'у искры нет бокового блуждания');
+      thirds[Math.min(2, Math.floor((spark.x / arc.endX) * 3))] += 1;
     }
+    assert.ok(thirds.every((count) => count >= 10), `искры не распределены по ширине дуги: ${thirds}`);
     const blocked = createBackdrop(500, 300, { scale: 0.5, seed: 7, quiet: [{ left: 0, top: 0, right: 1000, bottom: 600 }] });
     assert.equal(blocked.sparks.length, 0, 'искры рождаются в тихой зоне');
     const plated = createBackdrop(500, 300, { scale: 0.5, seed: 7, plates: [{ left: 0, top: 0, right: 1000, bottom: 600 }] });
@@ -57,15 +67,15 @@ describe('фон героя — искры: распределение, блуж
     assert.deepEqual(sparkPosition(spark, 1234), sparkPosition(spark, 1234));
   });
 
-  test('направление искр: точка уходит от лимба внутрь планеты', () => {
+  test('направление искр: точка уходит от дуги внутрь планеты вниз', () => {
     const size = { width: 400, height: 300 };
     const field = createBackdrop(size.width, size.height, { scale: 0.5, seed: 7 });
     const { arc } = field;
-    const angle = (arc.angleStart + arc.angleEnd) / 2;
+    const { x, y, angle } = arcPoint(arc, 0.5);
     const spark = {
       angle,
-      x: arc.cx + Math.cos(angle) * arc.radius,
-      y: arc.cy + Math.sin(angle) * arc.radius,
+      x,
+      y,
       lift: 0,
       life: 2,
       size: 1,
@@ -89,7 +99,7 @@ describe('фон героя — искры: распределение, блуж
     paintBackdrop(image, alone, 1200);
     paintBackdrop(base, empty, 1200);
     assert.ok(pixelSum(image, end.canvasX, end.canvasY) - pixelSum(base, end.canvasX, end.canvasY) > 60, 'искра не видна в середине цикла');
-    assert.ok(end.canvasY > start.canvasY + 4 && end.canvasX > start.canvasX + 5, `искра не сместилась внутрь планеты: (${start.canvasX}, ${start.canvasY}) → (${end.canvasX}, ${end.canvasY})`);
+    assert.ok(end.canvasY > start.canvasY + 4, `искра не сместилась вниз внутрь планеты: (${start.canvasX}, ${start.canvasY}) → (${end.canvasX}, ${end.canvasY})`);
     assert.ok(
       Math.hypot(end.canvasX * 2 - arc.cx, end.canvasY * 2 - arc.cy) < Math.hypot(start.canvasX * 2 - arc.cx, start.canvasY * 2 - arc.cy),
       'искра не приблизилась к центру планеты',
@@ -100,13 +110,13 @@ describe('фон героя — искры: распределение, блуж
     const size = { width: 500, height: 300 };
     const baseField = createBackdrop(size.width, size.height, { scale: 0.5, seed: 7 });
     const { arc } = baseField;
-    const angle = (arc.angleStart + arc.angleEnd) / 2;
-    const spark = { angle, x: 0, y: 0, lift: 0, life: 2, size: 1, rise: 60, offset: 0, wanderAmplitude: 0, wanderCycles: 0, wanderPhase: 0 };
+    const { x, y, angle } = arcPoint(arc, 0.5);
+    const spark = { angle, x, y, lift: 0, life: 2, size: 1, rise: 60, offset: 0, wanderAmplitude: 0, wanderCycles: 0, wanderPhase: 0 };
     const time = 300;
     const inside = sparkPoint(baseField, spark, time);
     const plate = { left: inside.x - 8, top: inside.y - 8, right: inside.x + 8, bottom: inside.y + 8 };
     const field = createBackdrop(size.width, size.height, { scale: 0.5, seed: 7, plates: [plate] });
-    const outsideSpark = { ...spark, angle: arc.angleStart + (arc.angleEnd - arc.angleStart) * 0.2 };
+    const outsideSpark = { ...spark, ...arcPoint(arc, 0.2) };
     const outside = sparkPoint(field, outsideSpark, time);
     const farFromPlate = outside.x < plate.left - 48 || outside.x > plate.right + 48 || outside.y < plate.top - 48 || outside.y > plate.bottom + 48;
     assert.ok(farFromPlate, 'контрольная искра попала в зону затухания плашки');

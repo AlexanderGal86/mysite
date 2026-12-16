@@ -70,10 +70,9 @@ function plumCells(image) {
   return cells;
 }
 
-// Точка на видимой части лимба в CSS-координатах по доле дуги.
-function limbPoint(arc, fraction) {
-  const angle = arc.angleStart + (arc.angleEnd - arc.angleStart) * fraction;
-  return [arc.cx + Math.cos(angle) * arc.radius, arc.cy + Math.sin(angle) * arc.radius];
+// Высота видимой (верхней) дуги круга в колонке x.
+function rimHeight(arc, x) {
+  return arc.cy - Math.sqrt(Math.max(0, arc.radius ** 2 - (x - arc.cx) ** 2));
 }
 
 function renderFixture(seed, options = {}, time = 0) {
@@ -113,34 +112,29 @@ describe('фон героя — геометрия и параметры (js/her
     }
   });
 
-  test('arcGeometry: диагональный лимб у правого края пересекает правый и нижний края; узкий виден в 390×844', () => {
+  test('arcGeometry: дуга у нижнего края — широкая от 94 % слева до 64 px справа, узкая от 140 до 72 px', () => {
     const layouts = [
-      { width: 1440, height: 736 },
-      { width: 1024, height: 736 },
-      { width: 768, height: 1110 },
-      { width: 390, height: 844 },
-      { width: 360, height: 1226 },
+      { width: 1440, height: 736, start: [0, 736 * 0.94], end: [1440, 672], mirrored: true },
+      { width: 1024, height: 736, start: [0, 736 * 0.94], end: [1024, 672], mirrored: true },
+      { width: 1024, height: 2000, start: [0, 2000 * 0.94], end: [1024, 1936], mirrored: false },
+      { width: 768, height: 1110, start: [0, 1110 - 140], end: [768, 1110 - 72], mirrored: false },
+      { width: 390, height: 844, start: [0, 844 - 140], end: [390, 844 - 72], mirrored: false },
+      { width: 360, height: 1226, start: [0, 1226 - 140], end: [360, 1226 - 72], mirrored: false },
     ];
-    for (const { width, height } of layouts) {
+    for (const { width, height, start, end, mirrored } of layouts) {
       const arc = arcGeometry(width, height);
       const label = `${width}×${height}`;
-      assert.ok(arc.cx > width, `${label}: центр ${arc.cx} не справа от края`);
-      assert.ok(arc.cy > arc.rightY, `${label}: центр ${arc.cy} не ниже правого конца лимба`);
-      assert.ok(arc.bottomX > width * 0.6 && arc.bottomX < width, `${label}: нижний конец ${arc.bottomX}`);
-      assert.ok(arc.rightY > 0 && arc.rightY < height * 0.7, `${label}: правый конец ${arc.rightY}`);
-      if (width < 960) assert.ok(arc.rightY >= height * 0.32 && arc.rightY <= height * 0.36, `${label}: узкий правый конец ${arc.rightY}`);
-      // Концы лимба лежат на окружности и на правом/нижнем краях холста.
-      assert.ok(Math.abs(Math.hypot(width - arc.cx, arc.rightY - arc.cy) - arc.radius) < 1e-6, `${label}: правый конец не на окружности`);
-      assert.ok(Math.abs(Math.hypot(arc.bottomX - arc.cx, height - arc.cy) - arc.radius) < 1e-6, `${label}: нижний конец не на окружности`);
-      // Видимая дуга между концами не выходит за холст и короче полуокружности.
-      assert.ok(arc.angleEnd > arc.angleStart && arc.angleEnd - arc.angleStart < Math.PI, `${label}: угол дуги`);
+      assert.equal(arc.endX, end[0], `${label}: endX`);
+      assert.equal(arc.mirrored, mirrored, `${label}: mirrored`);
+      assert.ok(arc.cy > height, `${label}: центр ${arc.cy} не ниже нижнего края`);
+      assert.ok(Math.abs(rimHeight(arc, start[0]) - start[1]) <= 1, `${label}: начало дуги ${rimHeight(arc, start[0])}`);
+      assert.ok(Math.abs(rimHeight(arc, end[0]) - end[1]) <= 1, `${label}: конец дуги ${rimHeight(arc, end[0])}`);
+      const chord = Math.hypot(end[0] - start[0], end[1] - start[1]);
+      assert.ok(Math.abs(arc.radius - chord / (8 * 0.05)) < 1e-6, `${label}: радиус ${arc.radius} при хорде ${chord}`);
       for (let step = 0; step <= 10; step += 1) {
-        const [x, y] = limbPoint(arc, step / 10);
-        assert.ok(x >= -1 && x <= width + 1 && y >= -1 && y <= height + 1, `${label}: точка лимба (${x.toFixed(1)}, ${y.toFixed(1)}) вне холста`);
+        const y = rimHeight(arc, (width * step) / 10);
+        assert.ok(y >= 0 && y <= height, `${label}: дуга на шаге ${step} вне холста: ${y.toFixed(1)}`);
       }
-      // Тело планеты — справа внизу, небо — слева вверху.
-      assert.ok(Math.hypot(width - arc.cx, height - arc.cy) < arc.radius, `${label}: правый нижний угол не внутри планеты`);
-      assert.ok(Math.hypot(0 - arc.cx, 0 - arc.cy) > arc.radius, `${label}: левый верхний угол не в небе`);
     }
   });
 });
@@ -159,17 +153,14 @@ describe('фон героя — генерация буфера без canvas', 
     for (let at = 3; at < image.data.length; at += 4) assert.equal(image.data[at], 255);
   });
 
-  test('яркость: свечение у лимба заметно ярче дальнего угла, небо около базового цвета', () => {
+  test('яркость: свечение у дуги заметно ярче дальнего угла, небо около базового цвета', () => {
     const { image } = renderFixture(7);
     const arc = arcGeometry(1000, 600);
-    // Середина видимого лимба плюс 6 CSS px внутрь планеты.
-    const [limbX, limbY] = limbPoint(arc, 0.5);
-    const distance = Math.hypot(arc.cx - limbX, arc.cy - limbY);
-    const glowX = Math.round((limbX + ((arc.cx - limbX) / distance) * 6) * 0.5);
-    const glowY = Math.round((limbY + ((arc.cy - limbY) / distance) * 6) * 0.5);
-    const glow = blockLuminance(image, glowX - 5, glowY - 3, glowX + 5, glowY + 3);
+    // CSS-точка x=150: кайма на высоте rim, свечение на 6 CSS px ниже неё (canvas — половина CSS-координат).
+    const rim = rimHeight(arc, 150);
+    const glow = blockLuminance(image, 70, Math.round((rim + 6) * 0.5), 80, Math.round((rim + 6) * 0.5) + 6);
     const sky = blockLuminance(image, 20, 4, 46, 30);
-    assert.ok(glow > 0.25, `свечение у лимба слишком тусклое: ${glow.toFixed(3)}`);
+    assert.ok(glow > 0.25, `свечение у дуги слишком тусклое: ${glow.toFixed(3)}`);
     assert.ok(glow > 20 * sky, `контраст свечения к небу: ${glow.toFixed(3)} против ${sky.toFixed(4)}`);
     assert.ok(sky < 0.02, `небо не тёмное: ${sky.toFixed(4)}`);
   });
@@ -231,6 +222,11 @@ describe('фон героя — генерация буфера без canvas', 
     for (let at = 3; at < moved.length; at += 4) assert.equal(moved[at], 255);
     paintBackdrop(image, field, 0);
     assert.deepEqual([...image.data], still);
+    assert.equal(field.arc.mirrored, true);
+    assert.ok(field.phase[0] > field.phase[field.width - 1], 'на зеркальной дуге волна не развёрнута');
+    const narrow = createBackdrop(250, 300, { scale: 0.5, seed: 7 });
+    assert.equal(narrow.arc.mirrored, false);
+    assert.ok(narrow.phase[0] < narrow.phase[narrow.width - 1], 'на узкой дуге волна идёт не слева направо');
   });
 
   test('движение: между кадрами в 400 мс меняются не только яркость, но и положения искр и лучей', () => {

@@ -44,7 +44,7 @@ function glowLift(time) {
   return 0.72 + 0.28 * Math.sin((time / GLOW_PERIOD) * Math.PI * 2);
 }
 
-// Цвет неба без гало на высоте above над лимбом: звёзды гуще и ярче у лимба, зерно ±10 уровней;
+// Цвет неба без гало на высоте above над каймой: звёзды гуще и ярче у каймы, зерно ±10 уровней;
 // в тихих зонах (calm = 0) звёзд нет. random уже разделён вызовом splitHash.
 function skyTone(above, calm) {
   sky.star = random.chance < (0.033 + 0.15 * falloff(above, DECAY.spray)) * calm
@@ -56,7 +56,7 @@ function skyTone(above, calm) {
   sky.blue = COLOR.base[2] + COLOR.star[2] * sky.star + grain;
 }
 
-// Небо над лимбом: в базовом поле только звёзды и зерно; гало и дизеризация — в полосе (createBand/paintRays).
+// Небо над каймой: в базовом поле только звёзды и зерно; гало и дизеризация — в полосе (createBand/paintRays).
 function shadeSky(above, calm) {
   skyTone(above, calm);
   shade.red = sky.red;
@@ -84,7 +84,7 @@ function shadeSun(depth, calm) {
 // Один пиксель в CSS-координатах: знак расстояния до круга решает, небо это или свечение.
 function shadePixel(px, py, arc, calmSun, calmDecor, h) {
   splitHash(h);
-  shade.phase = Math.round(255 * Math.min(1, Math.max(0, px / arc.endX)));
+  shade.phase = Math.round(255 * Math.min(1, Math.max(0, arc.mirrored ? 1 - px / arc.endX : px / arc.endX)));
   const depth = arc.radius - Math.hypot(px - arc.cx, py - arc.cy);
   if (depth < 0) shadeSky(-depth, calmDecor);
   else shadeSun(depth, calmSun);
@@ -129,13 +129,13 @@ function pointBlocked(x, y, avoided) {
   return avoided.some((zone) => x > zone.left - 4 && x < zone.right + 4 && y > zone.top - 4 && y < zone.bottom + 4);
 }
 
-// Искра: точка на видимом лимбе, срок жизни, размер, подъём и параметры бокового блуждания; детерминирована seed.
+// Искра: точка на дуге у нижнего края, срок жизни, размер, подъём и параметры бокового блуждания; детерминирована seed.
 function createSpark(k, arc, samples, seed) {
   const h = hashPixel(k, 7919, seed);
   const along = (((h % 1000) / 1000) + (k % samples) / samples) % 1;
-  const angle = arc.angleStart + along * (arc.angleEnd - arc.angleStart);
-  const x = arc.cx + Math.cos(angle) * arc.radius;
-  const y = arc.cy + Math.sin(angle) * arc.radius;
+  const x = along * arc.endX;
+  const y = arc.cy - Math.sqrt(Math.max(0, arc.radius ** 2 - (x - arc.cx) ** 2));
+  const angle = Math.atan2(y - arc.cy, x - arc.cx);
   const wander = hashPixel(k, 15485863, seed);
   return {
     angle, x, y, lift: 0,
@@ -149,7 +149,7 @@ function createSpark(k, arc, samples, seed) {
   };
 }
 
-// Искры рождаются на видимом лимбе вне тихих зон и плашек и гаснут в пути; количество зависит от площади.
+// Искры рождаются на дуге по всей ширине героя вне тихих зон и плашек и гаснут в пути; количество зависит от площади.
 function createSparks(count, arc, avoided, seed) {
   const total = Math.round((count / 1_000_000) * SPARKS_PER_MEGAPIXEL);
   const samples = Math.min(total, 64);
@@ -182,8 +182,8 @@ export function paintBackdrop(image, field, time = 0) {
   paintSparks(image, field, time);
 }
 
-// Точка искры в момент: поднявшись от лимба внутрь на высоту height, она плавно появляется и гаснет,
-// а по касательной к лимбу её ведёт синусоидальное блуждание.
+// Точка искры в момент: поднявшись от дуги внутрь на высоту height, она плавно появляется и гаснет,
+// а по касательной к дуге её ведёт синусоидальное блуждание.
 export function sparkPosition(spark, time) {
   const cycle = (((time / 1000 + spark.offset * spark.life) % spark.life + spark.life) % spark.life) / spark.life;
   const fadeIn = Math.min(1, cycle / SPARK_FADE_IN);
@@ -194,7 +194,7 @@ export function sparkPosition(spark, time) {
   return { rise, alpha: fadeInSmooth * fadeOut, lateral };
 }
 
-// Полоса неба над лимбом: для каждого пикселя полосы заранее посчитаны небо без гало, высота над лимбом,
+// Полоса неба над каймой: для каждого пикселя полосы заранее посчитаны небо без гало, высота над каймой,
 // маска дизеризации 2×2 и затухание в тихих зонах; каждый кадр двигается только огибающая свечения.
 function bandEntry(x, y, field) {
   const px = (x + 0.5) / field.scale;
