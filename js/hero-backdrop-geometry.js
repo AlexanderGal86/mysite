@@ -1,4 +1,4 @@
-// Геометрия фона первого экрана: размеры, диагональный лимб, дизеризация и затухание у тихих зон.
+// Геометрия фона первого экрана: размеры, дуга у нижнего края, дизеризация и затухание у тихих зон.
 export const MAX_PIXELS = 4_400_000;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2;
@@ -6,10 +6,7 @@ export const PIXEL_SCALE = 1;
 const WIDE_LAYOUT_MIN_WIDTH = 960;
 export const DEFAULT_SEED = 1;
 const QUIET_FADE = 48;
-const LIMB_BOTTOM_X = 0.82;
-const WIDE_LIMB_RIGHT_Y = 0.18;
-const NARROW_LIMB_RIGHT_Y = 0.34;
-const LIMB_RADIUS_RATIO = 2;
+const SAGITTA_RATIO = 0.05;
 const DITHER_CELL_SHIFT = 1;
 const DITHER_SALT = 0x51ed270b;
 const PLUM_DENSITY = 0.28;
@@ -45,35 +42,24 @@ export function backdropSize(cssWidth, cssHeight, devicePixelRatio = 1) {
   return { scale, width, height };
 }
 
-function arcCenter(width, height, bottomX, rightY) {
-  const dx = width - bottomX;
-  const dy = rightY - height;
-  const chord = Math.hypot(dx, dy);
-  const radius = chord * LIMB_RADIUS_RATIO;
-  const offset = Math.sqrt(radius * radius - (chord * chord) / 4);
-  return {
-    cx: (width + bottomX) / 2 + (-dy * offset) / chord,
-    cy: (height + rightY) / 2 + (dx * offset) / chord,
-    radius,
-  };
-}
-
-function arcAngles(arc, width, height, bottomX, rightY) {
-  const full = Math.PI * 2;
-  const rightAngle = (Math.atan2(rightY - arc.cy, width - arc.cx) + full) % full;
-  const bottomAngle = (Math.atan2(height - arc.cy, bottomX - arc.cx) + full) % full;
-  return { angleStart: Math.min(rightAngle, bottomAngle), angleEnd: Math.max(rightAngle, bottomAngle) };
-}
-
-// Диагональный лимб планеты у правого края: круг с центром за правым нижним углом пересекает правый край
-// и нижний край правее середины; тело планеты — справа и снизу, небо и текст остаются слева и сверху.
+// Круг дуги: центр всегда ниже нижнего края, поэтому видна только верхняя полудуга.
+// Широкий макет — дуга из левого края (94 % высоты) на правый (64 px от низа): пологая дуга, вся ниже схемы и панели, свечение полосой у нижнего края, текст остаётся на тёмном небе;
+// узкий — пологий горизонт у нижнего края, ниже отступа сцены.
 export function arcGeometry(width, height) {
-  const ratio = width >= WIDE_LAYOUT_MIN_WIDTH ? WIDE_LIMB_RIGHT_Y : NARROW_LIMB_RIGHT_Y;
-  const bottomX = width * LIMB_BOTTOM_X;
-  const rightY = height * ratio;
-  const center = arcCenter(width, height, bottomX, rightY);
-  const angles = arcAngles(center, width, height, bottomX, rightY);
-  return { ...center, bottomX, rightY, endX: width, ...angles };
+  const wide = width >= WIDE_LAYOUT_MIN_WIDTH;
+  const start = wide ? [0, height * 0.94] : [0, height - 140];
+  const end = wide ? [width, height - 64] : [width, height - 72];
+  const run = end[0] - start[0];
+  const rise = end[1] - start[1];
+  const chord = Math.hypot(run, rise);
+  const reach = chord * (1 / (8 * SAGITTA_RATIO) - SAGITTA_RATIO);
+  return {
+    cx: (start[0] + end[0]) / 2 - (reach * rise) / chord,
+    cy: (start[1] + end[1]) / 2 + (reach * run) / chord,
+    radius: chord / (8 * SAGITTA_RATIO),
+    endX: end[0],
+    mirrored: wide && rise < 0,
+  };
 }
 
 // Таблица exp(−u) с шагом 0.01 до u = 10: дальше вклад меньше 0.00005.
