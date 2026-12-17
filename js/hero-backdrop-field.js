@@ -24,7 +24,7 @@ const PLUM_CORE_SLOPE = 3.2;
 const STAR_BASE_DENSITY = 0.033;
 const STAR_SPRAY_DENSITY = 0.15;
 const STAR_DENSITY_DIVISOR = 6;
-const STAR_DIAMETER = 2;
+const STAR_DIAMETER = 1;
 const STAR_SALT = 0x5bd1e995;
 
 const random = { chance: 0, noise: 0 };
@@ -105,7 +105,7 @@ function fillBase(field) {
   }
 }
 
-// Сторона спрайта звезды в пикселях холста: 2×2 при scale 1, ~2 CSS px на других масштабах.
+// Сторона спрайта звезды в пикселях холста: 1×1 при scale 1, 2×2 при scale 2 (~1 CSS px).
 function starSize(scale) {
   return Math.max(1, Math.round(STAR_DIAMETER * scale));
 }
