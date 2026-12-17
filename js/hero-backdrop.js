@@ -6,6 +6,7 @@ import { createSnowField, paintSnow, sparkPosition } from './hero-backdrop-snow.
 export { MAX_PIXELS, COLOR, arcGeometry, backdropSize, createBackdrop, createSnowField, ditherCell, paintBackdrop, paintSnow, shouldAnimate, sparkPosition };
 
 const FRAME_INTERVAL = 1000 / 30;
+const ACTIONS_FADE = 16;
 
 function zonesFor(selector, origin) {
   return [...document.querySelectorAll(selector)].map((element) => {
@@ -24,9 +25,23 @@ function plateZones(origin) {
   return zonesFor('.hero__stage .panel, .hero__stage .scheme, .hero__stage .preview > .label', origin);
 }
 
-// Тихие зоны текста — заголовок, подзаголовок и кнопки в координатах холста.
+// Кнопки CTA: общий прямоугольник только видимых кнопок с коротким затуханием, чтобы не гасить фон на всю колонку.
+export function actionsQuietZone(boxes, origin) {
+  const visible = boxes.filter((box) => box.width > 0 && box.height > 0);
+  if (!visible.length) return null;
+  const left = Math.min(...visible.map((box) => box.left));
+  const top = Math.min(...visible.map((box) => box.top));
+  const right = Math.max(...visible.map((box) => box.right));
+  const bottom = Math.max(...visible.map((box) => box.bottom));
+  return { left: left - origin.left, top: top - origin.top, right: right - origin.left, bottom: bottom - origin.top, fade: ACTIONS_FADE };
+}
+
+// Тихие зоны текста — заголовок, подзаголовок (48 px) и кнопки CTA (16 px) в координатах холста.
 function quietZones(origin) {
-  return zonesFor('.hero__title, .hero__subtitle, .hero__actions', origin);
+  const zones = zonesFor('.hero__title, .hero__subtitle', origin);
+  const boxes = [...document.querySelectorAll('.hero__actions .button')].map((element) => element.getBoundingClientRect());
+  const actions = actionsQuietZone(boxes, origin);
+  return actions ? [...zones, actions] : zones;
 }
 
 function createLayerState(backdrop, snow) {
