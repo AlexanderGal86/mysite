@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../css/theme.css', import.meta.url), 'utf8');
 const hero = readFileSync(new URL('../css/hero.css', import.meta.url), 'utf8');
+const sections = readFileSync(new URL('../css/sections.css', import.meta.url), 'utf8');
 
 const REQUIRED_VARIABLES = [
   '--color-bg',
@@ -84,5 +85,19 @@ describe('story: e01s01 — тема css/theme.css и герой css/hero.css', 
   test('сцена героя: моноширинные подписи панели и hairline-рамка панели из переменных темы', () => {
     assert.match(hero, /\.hero__stage \.panel\s*\{[^}]*border: 1px solid var\(--color-border\)/u);
     assert.match(hero, /\.hero__stage \.panel__title,\s*\.hero__stage \.panel__tag\s*\{[^}]*font-family: var\(--font-mono\)/u);
+  });
+
+  test('шапка закреплена сверху с непрозрачным фоном, якоря учитывают её высоту', () => {
+    assert.match(theme, /\.site-header\s*\{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 20;[^}]*background-color: var\(--color-bg\)/u);
+    assert.match(theme, /html\s*\{[^}]*scroll-padding-top: 5\.5rem;/u);
+    assert.match(theme, /@media \(max-width: 47\.99rem\)\s*\{\s*html\s*\{[^}]*scroll-padding-top: 10rem;/u);
+  });
+
+  test('разделы и карточки оформлены техническими фреймами из переменных темы', () => {
+    assert.match(sections, /\.section > \.container\s*\{[^}]*position: relative;[^}]*padding: var\(--space-7\);[^}]*border: 1px solid var\(--color-border\);[^}]*background-color: var\(--color-surface-sunken\);[^}]*box-shadow:/u);
+    assert.match(sections, /\.section > \.container::before\s*\{[^}]*content: "";[^}]*inset: var\(--space-2\);[^}]*border: 1px solid var\(--color-border\)/u);
+    assert.match(sections, /\.section > \.container::after\s*\{[^}]*background-color: var\(--color-accent\)/u);
+    assert.match(sections, /\.card\s*\{[^}]*position: relative;/u);
+    assert.match(sections, /\.card::before\s*\{[^}]*background-color: var\(--color-accent\)/u);
   });
 });
