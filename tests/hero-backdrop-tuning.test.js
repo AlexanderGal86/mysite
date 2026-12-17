@@ -1,8 +1,10 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLOR, arcGeometry, createBackdrop, paintBackdrop } from '../js/hero-backdrop.js';
+import { COLOR, actionsQuietZone, arcGeometry, createBackdrop, paintBackdrop } from '../js/hero-backdrop.js';
+import { quietFade } from '../js/hero-backdrop-geometry.js';
 
+const backdropSource = readFileSync(new URL('../js/hero-backdrop.js', import.meta.url), 'utf8');
 const fieldSource = readFileSync(new URL('../js/hero-backdrop-field.js', import.meta.url), 'utf8');
 const geometrySource = readFileSync(new URL('../js/hero-backdrop-geometry.js', import.meta.url), 'utf8');
 
@@ -157,6 +159,28 @@ describe('фон героя — настройка свечения и звёз�
     const blobs = starBlobs(image, { x0: 0, y0: 0, x1: 784, y1: 119 });
     assert.ok(blobs.length >= 200 && blobs.length <= 360, `звёзд при scale 2 слишком мало или много: ${blobs.length}`);
     assert.ok(blobs.every((blob) => blob.width === 2 && blob.height === 2 && blob.width * blob.height === 4 && blob.count === 4), `звёзды не спрайты 2×2 при scale 2: ${JSON.stringify(blobs.find((b) => b.width !== 2 || b.height !== 2 || b.count !== 4))}`);
+  });
+
+  test('тихая зона кнопок CTA: объединение видимых кнопок с затуханием 16 px, а не вся колонка', () => {
+    const origin = { left: 0, top: 0 };
+    const first = { left: 120, top: 626, right: 330, bottom: 670, width: 210, height: 44 };
+    const second = { left: 342, top: 626, right: 553, bottom: 670, width: 211, height: 44 };
+    assert.deepEqual(actionsQuietZone([first, second], origin), { left: 120, top: 626, right: 553, bottom: 670, fade: 16 });
+    const wrapped = actionsQuietZone([first, second, { ...first, top: 682, bottom: 726 }], origin);
+    assert.deepEqual(wrapped, { left: 120, top: 626, right: 553, bottom: 726, fade: 16 });
+    const shifted = actionsQuietZone([first, { ...second, right: 700, width: 0 }, { ...first, left: 0, width: 0 }], { left: 100, top: 10 });
+    assert.deepEqual(shifted, { left: 20, top: 616, right: 230, bottom: 660, fade: 16 });
+    assert.equal(actionsQuietZone([{ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }], origin), null);
+    assert.match(backdropSource, /querySelectorAll\('\.hero__actions \.button'\)/u);
+    assert.doesNotMatch(backdropSource, /zonesFor\('\.hero__title, \.hero__subtitle, \.hero__actions'/u);
+  });
+
+  test('quietFade: без fade зона гаснет на 48 px, с fade — на заданном расстоянии', () => {
+    const zone = { left: 100, top: 100, right: 300, bottom: 140 };
+    assert.equal(quietFade(308, 100, [zone]), 8 / 48);
+    assert.equal(quietFade(308, 100, [{ ...zone, fade: 16 }]), 0.5);
+    assert.equal(quietFade(500, 100, [zone]), 1);
+    assert.equal(quietFade(150, 120, [zone]), 0);
   });
 
   test('спрайты звёзд не появляются под тихими зонами и плашками, вне масок звёзды есть', () => {

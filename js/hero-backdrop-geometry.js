@@ -87,13 +87,13 @@ export function ditherCell(x, y, seed = DEFAULT_SEED) {
   return { threshold: (h & 1023) / 1024, plum: ((h >>> 10) & 1023) / 1024 < PLUM_DENSITY };
 }
 
-// «Тихие зоны» — текст героя и блоки сцены: звёзды сходят на нет в 48 px от них, чтобы не мельтешить под строками.
+// «Тихие зоны» — текст героя и блоки сцены: звёзды сходят на нет за fade px (по умолчанию 48), чтобы не мельтешить под строками.
 export function quietFade(px, py, quiet) {
   let fade = 1;
   for (const zone of quiet) {
     const dx = Math.max(zone.left - px, px - zone.right, 0);
     const dy = Math.max(zone.top - py, py - zone.bottom, 0);
-    fade = Math.min(fade, Math.hypot(dx, dy) / QUIET_FADE);
+    fade = Math.min(fade, Math.hypot(dx, dy) / (zone.fade ?? QUIET_FADE));
   }
   return Math.min(1, fade);
 }
