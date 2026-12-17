@@ -62,6 +62,22 @@ function starMapCount(field) {
   return stars;
 }
 
+function redShade(image, field, arc) {
+  const out = new Map();
+  const envelope = 0.78 * 190;
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      if (field.stars[y * image.width + x] > 0) continue;
+      const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
+      if (above < 0 || above >= envelope) continue;
+      const at = (y * image.width + x) * 4;
+      const [red, green, blue] = [image.data[at], image.data[at + 1], image.data[at + 2]];
+      if (red > green + 25 && red > blue + 10) out.set(y * image.width + x, red + green + blue);
+    }
+  }
+  return out;
+}
+
 function renderField(width, height, options = {}, time = 0) {
   const field = createBackdrop(width, height, options);
   const image = { width, height, data: new Uint8ClampedArray(width * height * 4) };
@@ -114,13 +130,43 @@ describe('фон героя — настройка свечения и звёз�
     const { field, image } = renderFixture(7);
     const frame = (time) => {
       paintBackdrop(image, field, time);
-      return Uint8Array.from(image.data);
+      return Buffer.from(image.data);
     };
     const start = frame(0);
-    assert.deepEqual([...frame(20000)], [...start], 'дыхание и гало не повторяются через 20 с');
-    assert.notDeepEqual([...frame(2500)], [...start], 'за 2.5 с кадр не изменился');
+    assert.ok(frame(20000).equals(start), 'дыхание и гало не повторяются через 20 с');
+    assert.ok(!frame(2500).equals(start), 'за 2.5 с кадр не изменился');
     const changed = changedPixels(frame(1000), frame(1400), field.width, field.height);
     assert.ok(changed >= 500, `свечение почти не меняется за 400 мс: ${changed}`);
+  });
+
+  test('красные пиксели переливаются по яркости по плоскости и во времени', () => {
+    assert.match(fieldSource, /const SHINE_PERIOD = 2000;/u);
+    assert.match(fieldSource, /if \(color !== COLOR\.flagRed\) return HALO_INTENSITY;/u);
+    const { field, image } = renderFixture(7, 0);
+    const arc = arcGeometry(1000, 600);
+    const at = (time) => {
+      paintBackdrop(image, field, time);
+      return redShade(image, field, arc);
+    };
+    const first = at(0);
+    const values = [...first.values()];
+    assert.ok(values.length > 1000, `красных пикселей слишком мало: ${values.length}`);
+    assert.ok(new Set(values).size > 50, `нет чередования яркости: ${new Set(values).size} уровней`);
+    assert.ok(Math.max(...values) - Math.min(...values) >= 40, 'разброс яркости красных пикселей слишком мал');
+    const quarters = [0, 1, 2, 3].map((q) => {
+      const part = [...first.entries()].filter(([key]) => Math.floor((key % field.width) / field.width * 4) === q).map(([, value]) => value);
+      return part.reduce((sum, value) => sum + value, 0) / part.length;
+    });
+    assert.ok(Math.max(...quarters) - Math.min(...quarters) >= 4, `яркость не меняется по плоскости: ${quarters}`);
+    const later = at(5000);
+    let total = 0;
+    let diff = 0;
+    for (const [key, value] of first) {
+      if (!later.has(key)) continue;
+      total += 1;
+      diff += Math.abs(later.get(key) - value);
+    }
+    assert.ok(total > 1000 && diff / total >= 5, `красный перелив не меняется во времени: ${total}, ${diff / total}`);
   });
 
   test('гало — перемешанные пиксели белого, синего и красного с порядком белый-синий-красный', () => {
