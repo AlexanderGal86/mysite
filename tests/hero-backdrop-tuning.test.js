@@ -6,7 +6,6 @@ import { quietFade } from '../js/hero-backdrop-geometry.js';
 
 const backdropSource = readFileSync(new URL('../js/hero-backdrop.js', import.meta.url), 'utf8');
 const fieldSource = readFileSync(new URL('../js/hero-backdrop-field.js', import.meta.url), 'utf8');
-const geometrySource = readFileSync(new URL('../js/hero-backdrop-geometry.js', import.meta.url), 'utf8');
 
 function renderFixture(seed, time = 0) {
   const width = 500;
@@ -33,32 +32,32 @@ function changedPixels(before, after, width, height) {
   return changed;
 }
 
-function haloMaxBlue(image, arc) {
-  let maxBlue = 0;
-  let samples = 0;
+function classifyHalo(image, arc, field) {
+  const result = { red: [], blue: [], white: [], maxChannel: 0 };
+  const envelope = 0.78 * 190;
   for (let y = 0; y < image.height; y += 1) {
     for (let x = 0; x < image.width; x += 1) {
       const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
-      if (above < 0 || above > 150) continue;
+      if (above < 0 || above >= envelope) continue;
       const at = (y * image.width + x) * 4;
-      const red = image.data[at];
-      const green = image.data[at + 1];
-      if (red < 100 || red > 180 || green < 110 || green > 200) continue;
-      samples += 1;
-      maxBlue = Math.max(maxBlue, image.data[at + 2]);
+      const [red, green, blue] = [image.data[at], image.data[at + 1], image.data[at + 2]];
+      if (field.stars[y * image.width + x] === 0) result.maxChannel = Math.max(result.maxChannel, red, green, blue);
+      const u = above / envelope;
+      if (red > green + 25 && red > blue + 10) result.red.push(u);
+      else if (blue > red + 20 && blue > green + 10) result.blue.push(u);
+      else if (Math.min(red, green, blue) > 60 && Math.max(red, green, blue) - Math.min(red, green, blue) < 30) result.white.push(u);
     }
   }
-  return { maxBlue, samples };
+  return result;
 }
 
-function clearSkyStars(image) {
+function mean(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function starMapCount(field) {
   let stars = 0;
-  for (let y = 0; y < 200; y += 1) {
-    for (let x = 0; x < image.width; x += 1) {
-      const at = (y * image.width + x) * 4;
-      if (luminance([image.data[at], image.data[at + 1], image.data[at + 2]]) > 0.05) stars += 1;
-    }
-  }
+  for (const value of field.stars) if (value > 0) stars += 1;
   return stars;
 }
 
@@ -123,20 +122,25 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(changed >= 500, `свечение почти не меняется за 400 мс: ${changed}`);
   });
 
-  test('гало ярче и без клиппинга: синий канал в полосе свечения 240–254', () => {
-    assert.deepEqual(COLOR.halo, [148, 168, 235]);
-    assert.match(geometrySource, /halo: 1 \};/u);
-    const { image } = renderFixture(7, 625);
-    const { maxBlue, samples } = haloMaxBlue(image, arcGeometry(1000, 600));
-    assert.ok(samples > 1000, `мало пикселей гало: ${samples}`);
-    assert.ok(maxBlue >= 240 && maxBlue <= 254, `яркость гало вне диапазона без клиппинга: ${maxBlue}`);
+  test('гало — три полосы флага сверху вниз: белая, синяя, красная; без клиппинга', () => {
+    assert.deepEqual(COLOR.flagWhite, [235, 235, 235]);
+    assert.deepEqual(COLOR.flagBlue, [60, 120, 230]);
+    assert.deepEqual(COLOR.flagRed, [214, 56, 64]);
+    assert.match(fieldSource, /const FLAG_RED_END = 1 \/ 3;/u);
+    assert.match(fieldSource, /const FLAG_BLUE_END = 2 \/ 3;/u);
+    const { field, image } = renderFixture(7, 0);
+    const halo = classifyHalo(image, arcGeometry(1000, 600), field);
+    assert.ok(halo.red.length > 500 && halo.blue.length > 500 && halo.white.length > 500, `мало пикселей полос: ${JSON.stringify({ red: halo.red.length, blue: halo.blue.length, white: halo.white.length })}`);
+    assert.ok(mean(halo.red) < 1 / 3 && mean(halo.blue) >= 1 / 3 && mean(halo.blue) < 2 / 3 && mean(halo.white) > 2 / 3, 'нарушен порядок полос белый-синий-красный');
+    assert.ok(mean(halo.white) > mean(halo.blue) && mean(halo.blue) > mean(halo.red));
+    assert.ok(halo.maxChannel <= 254 && halo.maxChannel >= 190, `яркость полос вне диапазона: ${halo.maxChannel}`);
   });
 
   test('звёзды ещё вдвое реже: делитель 6, плотность неба вдвое ниже прежней', () => {
     assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 6;/u);
-    const { image } = renderFixture(7, 0);
-    const stars = clearSkyStars(image);
-    assert.ok(stars >= 900 && stars <= 1400, `звёзд в чистом небе не вдвое меньше прежнего: ${stars}`);
+    const { field } = renderFixture(7, 0);
+    const stars = starMapCount(field);
+    assert.ok(stars >= 1400 && stars <= 2200, `звёзд на небе не вдвое меньше прежнего: ${stars}`);
   });
 
   test('звёзды — одиночные пиксели 1×1 при scale 1: детерминированные', () => {
