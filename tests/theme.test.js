@@ -75,10 +75,10 @@ describe('story: e01s01 — тема css/theme.css и герой css/hero.css', 
     assert.match(hero, /\.hero__stage \.scheme\s*\{[^}]*background-color: var\(--color-hero-bg\)/u);
   });
 
-  test('акцентная строка заголовка бирюзовая, UI-акцент остаётся --color-accent; plum не попадает в тему', () => {
+  test('акцентная строка заголовка бирюзовая, UI-акцент остаётся --color-accent; флаговое гало не попадает в тему', () => {
     assert.match(hero, /\.hero__accent\s*\{[^}]*display: block;[^}]*color: var\(--color-accent\)/u);
     assert.match(theme, /--color-accent:\s*#2fd3bd;/u);
-    assert.doesNotMatch([theme, hero].join('\n'), /#600b2f|rgb\(96,\s*11,\s*47\)/iu);
+    assert.doesNotMatch([theme, hero].join('\n'), /#3c78e6|#d63840|#600b2f|rgb\(60,\s*120,\s*230\)/iu);
   });
 
   test('сцена героя: моноширинные подписи панели и hairline-рамка панели из переменных темы', () => {
