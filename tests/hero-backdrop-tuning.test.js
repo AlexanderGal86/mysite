@@ -33,12 +33,13 @@ function changedPixels(before, after, width, height) {
 }
 
 function classifyHalo(image, arc, field) {
-  const result = { red: [], blue: [], white: [], maxChannel: 0 };
+  const result = { red: [], blue: [], white: [], maxChannel: 0, total: 0 };
   const envelope = 0.78 * 190;
   for (let y = 0; y < image.height; y += 1) {
     for (let x = 0; x < image.width; x += 1) {
       const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
       if (above < 0 || above >= envelope) continue;
+      result.total += 1;
       const at = (y * image.width + x) * 4;
       const [red, green, blue] = [image.data[at], image.data[at + 1], image.data[at + 2]];
       if (field.stars[y * image.width + x] === 0) result.maxChannel = Math.max(result.maxChannel, red, green, blue);
@@ -122,17 +123,21 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(changed >= 500, `свечение почти не меняется за 400 мс: ${changed}`);
   });
 
-  test('гало — три полосы флага сверху вниз: белая, синяя, красная; без клиппинга', () => {
+  test('гало — перемешанные пиксели белого, синего и красного с порядком белый-синий-красный', () => {
     assert.deepEqual(COLOR.flagWhite, [235, 235, 235]);
     assert.deepEqual(COLOR.flagBlue, [60, 120, 230]);
     assert.deepEqual(COLOR.flagRed, [214, 56, 64]);
-    assert.match(fieldSource, /const FLAG_RED_END = 1 \/ 3;/u);
-    assert.match(fieldSource, /const FLAG_BLUE_END = 2 \/ 3;/u);
+    assert.match(fieldSource, /const HALO_DENSITY = 0\.62;/u);
+    assert.match(fieldSource, /const HALO_INTENSITY = 0\.84;/u);
+    assert.match(fieldSource, /function pickFlagColor\(u, roll\)/u);
     const { field, image } = renderFixture(7, 0);
     const halo = classifyHalo(image, arcGeometry(1000, 600), field);
     assert.ok(halo.red.length > 500 && halo.blue.length > 500 && halo.white.length > 500, `мало пикселей полос: ${JSON.stringify({ red: halo.red.length, blue: halo.blue.length, white: halo.white.length })}`);
     assert.ok(mean(halo.red) < 1 / 3 && mean(halo.blue) >= 1 / 3 && mean(halo.blue) < 2 / 3 && mean(halo.white) > 2 / 3, 'нарушен порядок полос белый-синий-красный');
     assert.ok(mean(halo.white) > mean(halo.blue) && mean(halo.blue) > mean(halo.red));
+    assert.ok(halo.blue.some((u) => u < 1 / 3) && halo.red.some((u) => u >= 1 / 3), 'красные и синие пиксели не перемешиваются');
+    assert.ok(halo.white.some((u) => u < 2 / 3), 'белые пиксели не примешиваются к синим');
+    assert.ok((halo.red.length + halo.blue.length + halo.white.length) / halo.total < 0.75, 'гало слишком сплошное');
     assert.ok(halo.maxChannel <= 254 && halo.maxChannel >= 190, `яркость полос вне диапазона: ${halo.maxChannel}`);
   });
 

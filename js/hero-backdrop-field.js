@@ -17,11 +17,11 @@ const GLOW_PERIOD = 2500;
 const GLOW_LIFT_BASE = 0.78;
 const GLOW_LIFT_AMPLITUDE = 0.22;
 const LIFT_HEIGHT = 190;
-const DITHER_STEPS = 4;
-const FLAG_RED_END = 1 / 3;
-const FLAG_BLUE_END = 2 / 3;
 const HALO_GAIN = 3;
 const HALO_CEILING = 0.9;
+const HALO_DENSITY = 0.62;
+const HALO_INTENSITY = 0.84;
+const COLOR_ROLL_SALT = 0x9e3779b9;
 const STAR_BASE_DENSITY = 0.033;
 const STAR_SPRAY_DENSITY = 0.15;
 const STAR_DENSITY_DIVISOR = 6;
@@ -203,8 +203,9 @@ function bandEntry(x, y, field) {
   const cell = ditherCell(x, y, field.seed);
   splitHash(hashPixel(x, y, field.seed));
   skyTone(field.stars[y * field.width + x] / 255);
+  const pick = (hashPixel(x, y, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
   return [
-    (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1, cell.threshold,
+    (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1, cell.threshold, pick,
     quietFade(px, py, field.quiet), plateMask(px, py, field.plates),
   ];
 }
@@ -220,10 +221,13 @@ function createBand(field) {
   return Float32Array.from(band);
 }
 
-// Три полосы флага сверху вниз: белая у внешнего края, синяя в середине, красная у самой каймы.
-function stripeColor(u) {
-  if (u < FLAG_RED_END) return COLOR.flagRed;
-  if (u < FLAG_BLUE_END) return COLOR.flagBlue;
+// Цвет пикселя флагового гало: полосы перекрываются, пиксели соседних цветов чередуются по hash.
+function pickFlagColor(u, roll) {
+  const red = Math.max(0, 1 - u * 1.8);
+  const white = Math.max(0, u * 1.8 - 0.8);
+  const blue = Math.max(0, 1 - red - white);
+  if (roll < red) return COLOR.flagRed;
+  if (roll < red + blue) return COLOR.flagBlue;
   return COLOR.flagWhite;
 }
 
@@ -235,14 +239,14 @@ function haloProfile(u) {
 function paintRay(image, band, k, envelope) {
   const t = band[k + 1];
   if (t >= envelope) return;
-  const i = band[k];
   const u = t / envelope;
-  const calm = band[k + 7];
-  const strength = haloProfile(u) * calm * calm * band[k + 8];
-  const lit = Math.min(1, Math.max(0, Math.floor(strength * DITHER_STEPS + band[k + 6]) / DITHER_STEPS));
-  const halo = lit * STRENGTH.halo;
-  const color = stripeColor(u);
+  const calm = band[k + 8];
+  const visible = haloProfile(u) * HALO_DENSITY * calm * calm * band[k + 9];
+  if (band[k + 6] >= visible) return;
+  const color = pickFlagColor(u, band[k + 7]);
+  const halo = HALO_INTENSITY * STRENGTH.halo;
   const scan = band[k + 5];
+  const i = band[k];
   image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + color[0] * halo) * scan));
   image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + color[1] * halo) * scan));
   image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + color[2] * halo) * scan));
@@ -251,5 +255,5 @@ function paintRay(image, band, k, envelope) {
 function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
-  for (let k = 0; k < band.length; k += 9) paintRay(image, band, k, envelope);
+  for (let k = 0; k < band.length; k += 10) paintRay(image, band, k, envelope);
 }
