@@ -22,6 +22,10 @@ const HALO_CEILING = 0.9;
 const HALO_DENSITY = 0.62;
 const HALO_INTENSITY = 0.84;
 const COLOR_ROLL_SALT = 0x9e3779b9;
+const SHINE_SALT = 0x27d4eb2f;
+const SHINE_PERIOD = 2000;
+const SHINE_SPATIAL = 0.018;
+const SHINE_SLOPE = 0.011;
 const STAR_BASE_DENSITY = 0.033;
 const STAR_SPRAY_DENSITY = 0.15;
 const STAR_DENSITY_DIVISOR = 6;
@@ -193,8 +197,8 @@ function plateMask(px, py, plates) {
   return 1;
 }
 
-// Полоса неба над каймой: для каждого пикселя полосы заранее посчитаны небо без гало, высота над каймой,
-// маска дизеризации 2×2 и затухание в тихих зонах и на плашках; каждый кадр двигается огибающая и цвет полос.
+// Полоса неба над каймой: для каждого пикселя заранее посчитаны небо без гало, высота над каймой,
+// 2×2-маска дизеризации, цветовой/яркостный hash-roll, фаза перелива и затухание в тихих зонах и на плашках.
 function bandEntry(x, y, field) {
   const px = (x + 0.5) / field.scale;
   const py = (y + 0.5) / field.scale;
@@ -204,9 +208,11 @@ function bandEntry(x, y, field) {
   splitHash(hashPixel(x, y, field.seed));
   skyTone(field.stars[y * field.width + x] / 255);
   const pick = (hashPixel(x, y, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
+  const shine = (hashPixel(x, y, field.seed ^ SHINE_SALT) & 1023) / 1024;
+  const phase = px * SHINE_SPATIAL + py * SHINE_SLOPE;
   return [
     (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1, cell.threshold, pick,
-    quietFade(px, py, field.quiet), plateMask(px, py, field.plates),
+    quietFade(px, py, field.quiet), plateMask(px, py, field.plates), shine, phase,
   ];
 }
 
@@ -236,7 +242,15 @@ function haloProfile(u) {
   return Math.min(HALO_CEILING, (1 - u) * HALO_GAIN);
 }
 
-function paintRay(image, band, k, envelope) {
+// Перелив яркости красных пикселей: hash-разброс и медленная волна по плоскости красной полосы.
+function haloBrightness(color, shine, phase, u, time) {
+  if (color !== COLOR.flagRed) return HALO_INTENSITY;
+  const sparkle = 0.82 + 0.18 * shine;
+  const wave = 0.88 + 0.12 * Math.sin(phase + u * 4 + (time / SHINE_PERIOD) * Math.PI * 2);
+  return HALO_INTENSITY * sparkle * wave;
+}
+
+function paintRay(image, band, k, envelope, time) {
   const t = band[k + 1];
   if (t >= envelope) return;
   const u = t / envelope;
@@ -244,7 +258,7 @@ function paintRay(image, band, k, envelope) {
   const visible = haloProfile(u) * HALO_DENSITY * calm * calm * band[k + 9];
   if (band[k + 6] >= visible) return;
   const color = pickFlagColor(u, band[k + 7]);
-  const halo = HALO_INTENSITY * STRENGTH.halo;
+  const halo = haloBrightness(color, band[k + 10], band[k + 11], u, time) * STRENGTH.halo;
   const scan = band[k + 5];
   const i = band[k];
   image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + color[0] * halo) * scan));
@@ -255,5 +269,5 @@ function paintRay(image, band, k, envelope) {
 function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
-  for (let k = 0; k < band.length; k += 10) paintRay(image, band, k, envelope);
+  for (let k = 0; k < band.length; k += 12) paintRay(image, band, k, envelope, time);
 }
