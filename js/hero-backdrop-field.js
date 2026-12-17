@@ -1,4 +1,4 @@
-// Пиксельное поле фона героя: свечение, дизеризованное гало, звёзды и plum без искр; без DOM и canvas.
+// Пиксельное поле фона героя: свечение, дизеризованное флаговое гало, звёзды; без DOM и canvas.
 import {
   COLOR,
   DECAY,
@@ -18,9 +18,10 @@ const GLOW_LIFT_BASE = 0.78;
 const GLOW_LIFT_AMPLITUDE = 0.22;
 const LIFT_HEIGHT = 190;
 const DITHER_STEPS = 4;
-const PLUM_FADE_IN = 5;
-const PLUM_CORE_START = 0.68;
-const PLUM_CORE_SLOPE = 3.2;
+const FLAG_RED_END = 1 / 3;
+const FLAG_BLUE_END = 2 / 3;
+const HALO_GAIN = 3;
+const HALO_CEILING = 0.9;
 const STAR_BASE_DENSITY = 0.033;
 const STAR_SPRAY_DENSITY = 0.15;
 const STAR_DENSITY_DIVISOR = 6;
@@ -149,7 +150,7 @@ function createStars(field) {
 }
 
 // Поле фона: базовый цвет, звёздная карта, сила «дыхания» и фаза волны на пиксель; строится один раз на размер.
-// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд и гало; plates — плашки сцены, без звёзд и plum.
+// quiet — прямоугольники в CSS-пикселях холста (left, top, right, bottom) без звёзд и гало; plates — плашки сцены, без звёзд и гало.
 export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFAULT_SEED, quiet = [], plates = [] } = {}) {
   const avoided = plates.length ? [...quiet, ...plates] : quiet;
   const arc = arcGeometry(width / scale, height / scale);
@@ -157,7 +158,7 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
   const base = new Uint8Array(count * 3);
   const pulse = new Uint8Array(count);
   const phase = new Uint8Array(count);
-  const field = { width, height, scale, seed, quiet, avoided, arc, base, pulse, phase };
+  const field = { width, height, scale, seed, quiet, plates, avoided, arc, base, pulse, phase };
   createStars(field);
   fillBase(field);
   field.band = createBand(field);
@@ -184,21 +185,27 @@ export function paintBackdrop(image, field, time = 0) {
   paintRays(image, field, time);
 }
 
+// Жёсткая маска плашек: под непрозрачной плашкой гало не рисуется, вокруг неё затухания нет.
+function plateMask(px, py, plates) {
+  for (const zone of plates) {
+    if (px >= zone.left && px <= zone.right && py >= zone.top && py <= zone.bottom) return 0;
+  }
+  return 1;
+}
+
 // Полоса неба над каймой: для каждого пикселя полосы заранее посчитаны небо без гало, высота над каймой,
-// маска дизеризации 2×2 и затухание в тихих зонах; каждый кадр двигается только огибающая свечения.
+// маска дизеризации 2×2 и затухание в тихих зонах и на плашках; каждый кадр двигается огибающая и цвет полос.
 function bandEntry(x, y, field) {
   const px = (x + 0.5) / field.scale;
   const py = (y + 0.5) / field.scale;
   const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
   if (above < 0 || above >= LIFT_HEIGHT) return null;
   const cell = ditherCell(x, y, field.seed);
-  const calmDecor = quietFade(px, py, field.avoided);
   splitHash(hashPixel(x, y, field.seed));
   skyTone(field.stars[y * field.width + x] / 255);
   return [
-    (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue,
-    y % 3 === 2 ? 0.9 : 1, cell.threshold, cell.plum ? 1 : 0,
-    quietFade(px, py, field.quiet), calmDecor,
+    (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1, cell.threshold,
+    quietFade(px, py, field.quiet), plateMask(px, py, field.plates),
   ];
 }
 
@@ -213,22 +220,36 @@ function createBand(field) {
   return Float32Array.from(band);
 }
 
+// Три полосы флага сверху вниз: белая у внешнего края, синяя в середине, красная у самой каймы.
+function stripeColor(u) {
+  if (u < FLAG_RED_END) return COLOR.flagRed;
+  if (u < FLAG_BLUE_END) return COLOR.flagBlue;
+  return COLOR.flagWhite;
+}
+
+// Профиль яркости: полка у каймы и мягкое затухание к верху, чтобы белая полоса оставалась видимой.
+function haloProfile(u) {
+  return Math.min(HALO_CEILING, (1 - u) * HALO_GAIN);
+}
+
 function paintRay(image, band, k, envelope) {
   const t = band[k + 1];
-  const strength = t >= envelope ? 0 : (1 - t / envelope) ** 2 * band[k + 8];
-  const lit = Math.min(1, Math.max(0, Math.floor(strength * DITHER_STEPS + band[k + 6]) / DITHER_STEPS));
-  const plumFade = Math.min(1, strength * PLUM_FADE_IN) * Math.max(0, 1 - Math.max(0, strength - PLUM_CORE_START) * PLUM_CORE_SLOPE);
-  const plum = band[k + 7] * band[k + 9] * plumFade;
-  const halo = lit * (1 - plum) * STRENGTH.halo;
-  const scan = band[k + 5];
+  if (t >= envelope) return;
   const i = band[k];
-  image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + COLOR.halo[0] * halo + COLOR.plum[0] * plum) * scan));
-  image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + COLOR.halo[1] * halo + COLOR.plum[1] * plum) * scan));
-  image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + COLOR.halo[2] * halo + COLOR.plum[2] * plum) * scan));
+  const u = t / envelope;
+  const calm = band[k + 7];
+  const strength = haloProfile(u) * calm * calm * band[k + 8];
+  const lit = Math.min(1, Math.max(0, Math.floor(strength * DITHER_STEPS + band[k + 6]) / DITHER_STEPS));
+  const halo = lit * STRENGTH.halo;
+  const color = stripeColor(u);
+  const scan = band[k + 5];
+  image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + color[0] * halo) * scan));
+  image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + color[1] * halo) * scan));
+  image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + color[2] * halo) * scan));
 }
 
 function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
-  for (let k = 0; k < band.length; k += 10) paintRay(image, band, k, envelope);
+  for (let k = 0; k < band.length; k += 9) paintRay(image, band, k, envelope);
 }

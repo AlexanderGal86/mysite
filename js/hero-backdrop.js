@@ -20,7 +20,7 @@ function zonesFor(selector, origin) {
   });
 }
 
-// Плашки сцены героя: панель, схема и подписи на непрозрачных плашках — без звёзд и plum на базовом слое.
+// Плашки сцены героя: панель, схема и подписи на непрозрачных плашках — без звёзд и флагового гало на базовом слое.
 function plateZones(origin) {
   return zonesFor('.hero__stage .panel, .hero__stage .scheme, .hero__stage .preview > .label', origin);
 }

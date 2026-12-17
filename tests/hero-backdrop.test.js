@@ -34,36 +34,42 @@ function blockLuminance(image, x0, y0, x1, y1) {
   }
   return total / count;
 }
-// Plum-акцент тёплый (красный канал заметно выше синего); голубое гало и серое небо этому не отвечают.
-function isPlumPixel([red, , blue]) {
+// Флаговое гало: красная и синяя полосы различимы по доминирующему каналу; белая проверяется отдельно по яркости.
+function isWarmHalo([red, , blue]) {
   return red - blue > 12 && red > 40;
 }
 
-function countPlumPixels(image) {
+function isBlueHalo([red, green, blue]) {
+  return blue - red > 20 && blue > green + 10 && blue > 40;
+}
+
+function isHaloColorPixel(pixel) {
+  return isWarmHalo(pixel) || isBlueHalo(pixel);
+}
+
+function countHaloPixels(image) {
   let count = 0;
   for (let y = 0; y < image.height; y += 1) {
-    for (let x = 0; x < image.width; x += 1) {
-      if (isPlumPixel(pixelAt(image, x, y))) count += 1;
-    }
+    for (let x = 0; x < image.width; x += 1) if (isHaloColorPixel(pixelAt(image, x, y))) count += 1;
   }
   return count;
 }
 
-function countFullPlumCells(image) {
+function countFullHaloCells(image) {
   let cells = 0;
   for (let y = 0; y < image.height; y += 2) {
     for (let x = 0; x < image.width; x += 2) {
-      if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => isPlumPixel(pixelAt(image, x + dx, y + dy)))) cells += 1;
+      if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => isHaloColorPixel(pixelAt(image, x + dx, y + dy)))) cells += 1;
     }
   }
   return cells;
 }
 
-function plumCells(image) {
+function haloCells(image) {
   const cells = new Set();
   for (let y = 0; y < image.height; y += 1) {
     for (let x = 0; x < image.width; x += 1) {
-      if (isPlumPixel(pixelAt(image, x, y))) cells.add(`${x >> 1},${y >> 1}`);
+      if (isHaloColorPixel(pixelAt(image, x, y))) cells.add(`${x >> 1},${y >> 1}`);
     }
   }
   return cells;
@@ -164,7 +170,7 @@ describe('фон героя — генерация буфера без canvas', 
     assert.ok(sky < 0.02, `небо не тёмное: ${sky.toFixed(4)}`);
   });
 
-  test('тихие зоны: под текстом и плашками нет звёзд и plum, вне зон звёзды и plum остаются', () => {
+  test('тихие зоны: под текстом и плашками нет звёзд и цветного гало, вне зон они остаются', () => {
     const quiet = [{ left: 20, top: 20, right: 420, bottom: 120 }];
     const plates = [
       { left: 520, top: 20, right: 800, bottom: 80 },
@@ -172,7 +178,7 @@ describe('фон героя — генерация буфера без canvas', 
     ];
     const clear = renderFixture(7, { quiet });
     let underText = 0;
-    let plumUnderText = 0;
+    let haloUnderText = 0;
     let starsAround = 0;
     for (let y = 0; y < 150; y += 1) {
       for (let x = 0; x < 250; x += 1) {
@@ -180,36 +186,36 @@ describe('фон героя — генерация буфера без canvas', 
         const lum = luminance(pixel);
         if (x >= 10 && x < 210 && y >= 10 && y < 60) {
           underText = Math.max(underText, lum);
-          if (isPlumPixel(pixel)) plumUnderText += 1;
+          if (isHaloColorPixel(pixel)) haloUnderText += 1;
         } else if (y >= 90 && lum > 0.05) {
           starsAround += 1;
         }
       }
     }
     assert.ok(underText < 0.012, `под тихой зоной есть звёзды: ${underText}`);
-    assert.equal(plumUnderText, 0, 'под текстом есть plum-акцент');
+    assert.equal(haloUnderText, 0, 'под текстом есть цветное гало');
     assert.ok(starsAround > 150, `вне тихой зоны звёзд слишком мало: ${starsAround}`);
-    assert.ok(countPlumPixels(clear.image) > 20, 'вне тихих зон нет plum-акцента');
+    assert.ok(countHaloPixels(clear.image) > 20, 'вне тихих зон нет цветного гало');
     const plated = renderFixture(7, { quiet, plates });
     let plateLuminance = 0;
-    let platePlum = 0;
+    let plateHalo = 0;
     for (let y = 10; y < 40; y += 1) {
       for (let x = 260; x < 400; x += 1) {
         const pixel = pixelAt(plated.image, x, y);
         plateLuminance = Math.max(plateLuminance, luminance(pixel));
-        if (isPlumPixel(pixel)) platePlum += 1;
+        if (isHaloColorPixel(pixel)) plateHalo += 1;
       }
     }
-    let haloPlatePlum = 0;
+    let haloPlateHalo = 0;
     for (let y = 80; y < 215; y += 1) {
       for (let x = 370; x < 500; x += 1) {
-        if (isPlumPixel(pixelAt(plated.image, x, y))) haloPlatePlum += 1;
+        if (isHaloColorPixel(pixelAt(plated.image, x, y))) haloPlateHalo += 1;
       }
     }
     assert.ok(plateLuminance < 0.012, `под плашкой остались звёзды: ${plateLuminance}`);
-    assert.equal(platePlum, 0, 'под плашкой в небе есть plum');
-    assert.equal(haloPlatePlum, 0, 'под плашкой в гало есть plum');
-    assert.ok(countPlumPixels(plated.image) > 0, 'вне плашек plum исчез полностью');
+    assert.equal(plateHalo, 0, 'под плашкой в небе есть гало');
+    assert.equal(haloPlateHalo, 0, 'под плашкой в гало есть гало');
+    assert.ok(countHaloPixels(plated.image) > 0, 'вне плашек гало исчезло полностью');
   });
 
   test('анимация: время меняет свечение, но буфер остаётся непрозрачным и воспроизводимым', () => {
@@ -248,9 +254,11 @@ describe('фон героя — генерация буфера без canvas', 
   });
 });
 
-describe('фон героя — 2×2-дизеризация и plum-акцент', () => {
-  test('COLOR.plum и ditherCell: ячейка 2×2 общая, результат детерминирован по seed', () => {
-    assert.deepEqual(COLOR.plum, [96, 11, 47]);
+describe('фон героя — 2×2-дизеризация и флаговое гало', () => {
+  test('COLOR флага и ditherCell: ячейка 2×2 общая, результат детерминирован по seed', () => {
+    assert.deepEqual(COLOR.flagWhite, [235, 235, 235]);
+    assert.deepEqual(COLOR.flagBlue, [60, 120, 230]);
+    assert.deepEqual(COLOR.flagRed, [214, 56, 64]);
     const cell = ditherCell(20, 30, 7);
     assert.deepEqual(ditherCell(20, 30, 7), cell);
     for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
@@ -258,32 +266,30 @@ describe('фон героя — 2×2-дизеризация и plum-акцент
     }
     let differs = false;
     for (let i = 0; i < 32; i += 1) {
-      const a = ditherCell(i * 2, i, 7);
-      const b = ditherCell(i * 2, i, 8);
-      if (a.threshold !== b.threshold || a.plum !== b.plum) differs = true;
+      if (ditherCell(i * 2, i, 7).threshold !== ditherCell(i * 2, i, 8).threshold) differs = true;
     }
     assert.ok(differs, 'маска дизеризации не зависит от seed');
   });
 
-  test('plum-пиксели в гало: 2×2-блоки, детерминизм по seed', () => {
+  test('пиксели флагового гало: 2×2-блоки, детерминизм по seed', () => {
     const first = renderFixture(7);
     const second = renderFixture(7);
     const other = renderFixture(8);
     assert.deepEqual([...first.image.data], [...second.image.data]);
     assert.notDeepEqual([...first.image.data], [...other.image.data]);
-    assert.ok(countPlumPixels(first.image) > 50, `plum-пикселей слишком мало: ${countPlumPixels(first.image)}`);
-    assert.ok(countFullPlumCells(first.image) > 5, `нет целых 2×2 plum-ячеек: ${countFullPlumCells(first.image)}`);
+    assert.ok(countHaloPixels(first.image) > 50, `цветных пикселей гало слишком мало: ${countHaloPixels(first.image)}`);
+    assert.ok(countFullHaloCells(first.image) > 5, `нет целых 2×2 ячеек гало: ${countFullHaloCells(first.image)}`);
   });
 
   test('маска дизеризации переживает paintRays и повторяется на тех же кадрах', () => {
     const { field, image } = renderFixture(7);
     paintBackdrop(image, field, 1250);
-    const first = plumCells(image);
+    const first = haloCells(image);
     paintBackdrop(image, field, 3750);
-    const second = plumCells(image);
+    const second = haloCells(image);
     paintBackdrop(image, field, 1250);
-    const repeat = plumCells(image);
-    assert.ok(first.size > 10 && second.size > 10, `plum-ячеек мало: ${first.size}, ${second.size}`);
+    const repeat = haloCells(image);
+    assert.ok(first.size > 10 && second.size > 10, `ячеек гало мало: ${first.size}, ${second.size}`);
     assert.deepEqual([...repeat].sort(), [...first].sort());
     assert.ok([...first].some((cell) => second.has(cell)), 'маска дизеризации не сохраняется при смене огибающей в paintRays');
   });

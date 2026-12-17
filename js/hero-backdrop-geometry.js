@@ -9,7 +9,6 @@ const QUIET_FADE = 48;
 const SAGITTA_RATIO = 0.05;
 const DITHER_CELL_SHIFT = 1;
 const DITHER_SALT = 0x51ed270b;
-const PLUM_DENSITY = 0.28;
 
 export const COLOR = {
   base: [11, 11, 14],
@@ -17,8 +16,9 @@ export const COLOR = {
   core: [236, 118, 214],
   medium: [158, 64, 226],
   wide: [92, 32, 168],
-  halo: [148, 168, 235],
-  plum: [96, 11, 47],
+  flagWhite: [235, 235, 235],
+  flagBlue: [60, 120, 230],
+  flagRed: [214, 56, 64],
   star: [235, 240, 255],
 };
 export const DECAY = { rim: 2.5, core: 14, medium: 120, wide: 600, halo: 8, spray: 180, twinkle: 250 };
@@ -81,10 +81,10 @@ export function hashPixel(x, y, seed) {
   return h >>> 0;
 }
 
-// Детерминированная 2×2-ячейка дизеризации: порог и признак plum-акцента общие для четырёх пикселей ячейки.
+// Детерминированная 2×2-ячейка дизеризации: порог общий для четырёх пикселей ячейки.
 export function ditherCell(x, y, seed = DEFAULT_SEED) {
   const h = hashPixel(x >> DITHER_CELL_SHIFT, y >> DITHER_CELL_SHIFT, seed ^ DITHER_SALT);
-  return { threshold: (h & 1023) / 1024, plum: ((h >>> 10) & 1023) / 1024 < PLUM_DENSITY };
+  return { threshold: (h & 1023) / 1024 };
 }
 
 // «Тихие зоны» — текст героя и блоки сцены: звёзды сходят на нет за fade px (по умолчанию 48), чтобы не мельтешить под строками.
