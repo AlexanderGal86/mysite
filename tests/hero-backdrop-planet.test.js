@@ -22,6 +22,7 @@ describe('фон героя — двойная вращающаяся сетка
     assert.match(planetSource, /const LINE_ALPHA = 0\.68;/u);
     assert.match(planetSource, /const SPIN_PERIOD = 360000;/u);
     assert.match(planetSource, /const STEPS_PER_TURN = \(Math\.PI \* 2\) \/ LON_STEP;/u);
+    assert.match(planetSource, /const LAT_STEP_MS = 5000;/u);
     assert.match(planetSource, /Math\.asin\(/u);
     assert.match(planetSource, /Math\.atan2\(/u);
     assert.match(planetSource, /arc\.radius/u);
@@ -80,7 +81,29 @@ describe('фон героя — двойная вращающаяся сетка
     assert.ok(ratio > 0.1 && ratio < 0.25, `покрытие сеткой вне диапазона: ${ratio}`);
   });
 
-  test('сетка ползёт по долготе и повторяет рисунок через полный шаг 5 секунд и 20 секунд', () => {
+  test('широты ползут от горизонта вниз, к зрителю и центру планеты', () => {
+    const arc = arcGeometry(1440, 621);
+    const pairCenter = (time) => {
+      const runs = [];
+      let run = null;
+      for (let y = 515; y < 550; y += 0.5) {
+        const alpha = planetGridAlpha(800.5, y + 0.25, arc, 1, time);
+        if (alpha > 0.15) {
+          if (!run) {
+            run = { start: y, end: y };
+            runs.push(run);
+          } else run.end = y;
+        } else run = null;
+      }
+      const pair = runs.find((first, i) => runs[i + 1] && runs[i + 1].start - first.end <= 3 && runs[i + 1].end - first.start <= 10);
+      return (pair.start + pair.end) / 2;
+    };
+    const start = pairCenter(0);
+    const later = pairCenter(1000);
+    assert.ok(later > start + 3, `широтная полоса не сместилась вглубь: ${start} → ${later}`);
+  });
+
+  test('сетка ползёт по долготе и широте, повторяя рисунок через 5 и 20 секунд', () => {
     const arc = arcGeometry(1440, 621);
     let moved = 0;
     let periodic = 0;
