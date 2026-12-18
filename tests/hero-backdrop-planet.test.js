@@ -12,18 +12,51 @@ function sumAt(image, x, y) {
   return image.data[at] + image.data[at + 1] + image.data[at + 2];
 }
 
-describe('фон героя — сетка широты и долготы планеты', () => {
-  test('параметры: широкая белая полупрозрачная сетка из сферических широты и долготы', () => {
+describe('фон героя — двойная вращающаяся сетка широты и долготы планеты', () => {
+  test('параметры: тонкие двойные линии в той же ширине и вращение по долготе', () => {
     assert.deepEqual(COLOR.grid, [244, 247, 252]);
     assert.match(planetSource, /const LAT_STEP = 4\.5 \* DEG;/u);
     assert.match(planetSource, /const LON_STEP = 5 \* DEG;/u);
-    assert.match(planetSource, /const LINE_WIDTH = 5\.5;/u);
-    assert.match(planetSource, /const LINE_ALPHA = 0\.62;/u);
+    assert.match(planetSource, /const LINE_WIDTH = 2;/u);
+    assert.match(planetSource, /const LINE_GAP = 1\.5;/u);
+    assert.match(planetSource, /const LINE_ALPHA = 0\.68;/u);
+    assert.match(planetSource, /const SPIN_PERIOD = 360000;/u);
+    assert.match(planetSource, /const STEPS_PER_TURN = \(Math\.PI \* 2\) \/ LON_STEP;/u);
     assert.match(planetSource, /Math\.asin\(/u);
     assert.match(planetSource, /Math\.atan2\(/u);
     assert.match(planetSource, /arc\.radius/u);
-    assert.match(fieldSource, /paintPlanetGrid\(px, py, field\.arc, calm\);/u);
-    assert.match(fieldSource, /planetGridAlpha\(px, py, arc, calm\)/u);
+    assert.match(fieldSource, /field\.planet = createPlanetGrid\(field\);/u);
+    assert.match(fieldSource, /paintPlanetGrid\(image, field\.planet, time\);/u);
+  });
+
+  test('каждая линия — пара тонких полос с промежутком, а не одна широкая', () => {
+    const arc = arcGeometry(1440, 621);
+    let pairs = 0;
+    const lobeWidths = [];
+    for (const y of [560, 590, 610]) {
+      const runs = [];
+      let run = null;
+      for (let x = 0; x < 1440; x += 0.5) {
+        const alpha = planetGridAlpha(x + 0.25, y + 0.5, arc, 1, 0);
+        if (alpha > 0.3) {
+          if (!run) {
+            run = { start: x, end: x };
+            runs.push(run);
+          } else run.end = x;
+        } else run = null;
+      }
+      for (let i = 0; i + 1 < runs.length; i += 1) {
+        const gap = runs[i + 1].start - runs[i].end;
+        const span = runs[i + 1].end - runs[i].start;
+        if (gap >= 0.4 && gap <= 3 && span <= 8) {
+          pairs += 1;
+          lobeWidths.push(runs[i].end - runs[i].start, runs[i + 1].end - runs[i + 1].start);
+        }
+      }
+    }
+    assert.ok(pairs >= 10, `двойных линий слишком мало: ${pairs}`);
+    const average = lobeWidths.reduce((sum, width) => sum + width, 0) / lobeWidths.length;
+    assert.ok(average < 4, `полосы в паре недостаточно тонкие: ${average}`);
   });
 
   test('сетка есть только на диске планеты, гаснет в тихих зонах и полупрозрачна', () => {
@@ -42,13 +75,31 @@ describe('фон героя — сетка широты и долготы пла
         if (alpha > 0.15) covered += 1;
       }
     }
-    assert.ok(peak > 0.6 && peak <= 0.65, `альфа линий вне полупрозрачного диапазона: ${peak}`);
+    assert.ok(peak > 0.65 && peak <= 0.7, `альфа линий вне полупрозрачного диапазона: ${peak}`);
     const ratio = covered / inside;
-    assert.ok(ratio > 0.12 && ratio < 0.32, `покрытие сеткой вне диапазона: ${ratio}`);
-    assert.equal(planetGridAlpha(100, 580, arc), planetGridAlpha(100, 580, arc));
+    assert.ok(ratio > 0.1 && ratio < 0.25, `покрытие сеткой вне диапазона: ${ratio}`);
   });
 
-  test('узкая дуга получает изогнутую сетку без выхода за пределы диска', () => {
+  test('сетка ползёт по долготе и повторяет рисунок через полный шаг 5 секунд и 20 секунд', () => {
+    const arc = arcGeometry(1440, 621);
+    let moved = 0;
+    let periodic = 0;
+    let sampled = 0;
+    for (let y = 500; y < 621; y += 4) {
+      for (let x = 0; x < 1440; x += 4) {
+        if (Math.hypot(x + 0.5 - arc.cx, y + 0.5 - arc.cy) >= arc.radius) continue;
+        sampled += 1;
+        const start = planetGridAlpha(x + 0.5, y + 0.5, arc, 1, 0);
+        if (Math.abs(start - planetGridAlpha(x + 0.5, y + 0.5, arc, 1, 2500)) > 0.1) moved += 1;
+        if (start !== planetGridAlpha(x + 0.5, y + 0.5, arc, 1, 5000)) periodic += 1;
+        if (start !== planetGridAlpha(x + 0.5, y + 0.5, arc, 1, 20000)) periodic += 1;
+      }
+    }
+    assert.ok(moved > 300, `сетка почти не движется за 2.5 с: ${moved} из ${sampled}`);
+    assert.equal(periodic, 0, 'рисунок сетки не повторяется через 5 и 20 секунд');
+  });
+
+  test('узкая дуга получает двойную сетку без выхода за пределы диска', () => {
     const arc = arcGeometry(390, 844);
     assert.equal(arc.mirrored, false);
     let covered = 0;
@@ -78,7 +129,7 @@ describe('фон героя — сетка широты и долготы пла
         const px = (x + 0.5) / scale;
         const py = (y + 0.5) / scale;
         if (Math.hypot(px - field.arc.cx, py - field.arc.cy) >= field.arc.radius) continue;
-        const alpha = planetGridAlpha(px, py, field.arc);
+        const alpha = planetGridAlpha(px, py, field.arc, 1, 0);
         const sum = sumAt(image, x, y);
         if (alpha > 0.5) {
           lineSum += sum;
