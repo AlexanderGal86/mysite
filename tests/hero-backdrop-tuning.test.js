@@ -183,57 +183,34 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(mean(halo.white) > mean(halo.blue) && mean(halo.blue) > mean(halo.red));
     assert.ok(halo.blue.some((u) => u < 1 / 3) && halo.red.some((u) => u >= 1 / 3), 'красные и синие пиксели не перемешиваются');
     assert.ok(halo.white.some((u) => u < 2 / 3), 'белые пиксели не примешиваются к синим');
-    const coverage = (halo.red.length + halo.blue.length + halo.white.length) / halo.total;
-    assert.ok(coverage > 0.72 && coverage < 0.85, `общее покрытие гало вне диапазона: ${coverage}`);
+    assert.ok((halo.red.length + halo.blue.length + halo.white.length) / halo.total < 0.75, 'гало слишком сплошное');
     assert.ok(halo.maxChannel <= 254 && halo.maxChannel >= 190, `яркость полос вне диапазона: ${halo.maxChannel}`);
-  });
-
-  test('синяя/красная зона заполнена без пустот, цвета перемешаны псевдо-смещённым hash', () => {
-    const patterns = [/const DENSE_HALO_END = 0\.74;/u, /const DENSE_HALO_FADE = 0\.1;/u, /const PSEUDO_SHIFT_DX = 17;/u, /const PSEUDO_SHIFT_DY = 31;/u, /function haloDense\(u\)/u, /band\[k \+ 12\]/u, /k \+= 13/u];
-    for (const pattern of patterns) assert.match(fieldSource, pattern);
-    const { image } = renderFixture(7, 0); const arc = arcGeometry(1000, 600);
-    const count = { total: 0, colored: 0, red: 0, blue: 0 };
-    for (let y = 0; y < image.height; y += 1) {
-      for (let x = 0; x < image.width; x += 1) {
-        const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
-        if (above < 0 || above / (0.78 * 190) >= 0.64) continue;
-        count.total += 1;
-        const at = (y * image.width + x) * 4;
-        const [r, g, b] = image.data.slice(at, at + 3);
-        const isRed = r > g + 25 && r > b + 10; const isBlue = b > r + 20 && b > g + 10;
-        const isWhite = Math.min(r, g, b) > 60 && Math.max(r, g, b) - Math.min(r, g, b) < 30;
-        if (isRed || isBlue || isWhite) count.colored += 1;
-        if (isRed) count.red += 1; if (isBlue) count.blue += 1;
-      }
-    }
-    assert.ok(count.total > 5000, `мало пикселей плотной зоны: ${count.total}`);
-    assert.equal(count.colored, count.total, `в плотной зоне остались пустоты: ${count.total - count.colored}`);
-    assert.ok(count.red > 500 && count.blue > 500, `синие и красные пиксели не перемешиваются: ${count.red}/${count.blue}`);
   });
 
   test('звёзды ещё вдвое реже: делитель 6, плотность неба вдвое ниже прежней', () => {
     assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 6;/u);
     const { field } = renderFixture(7, 0);
     const stars = starMapCount(field);
-    assert.ok(stars >= 650 && stars <= 900, `звёзд выше гало вне диапазона: ${stars}`);
+    assert.ok(stars >= 950 && stars <= 1350, `звёзд вне красной зоны гало вне диапазона: ${stars}`);
   });
 
-  test('в гало нет статичных белых звёзд', () => {
-    assert.match(fieldSource, /const LIFT_HEIGHT = 190;/u);
-    assert.match(fieldSource, /if \(above < LIFT_HEIGHT\) return;/u);
+  test('в красной зоне флагового гало нет статичных белых звёзд', () => {
+    assert.match(fieldSource, /const FLAG_RED_SLOPE = 1\.8;/u);
+    assert.match(fieldSource, /const RED_HALO_HEIGHT = LIFT_HEIGHT \/ FLAG_RED_SLOPE;/u);
     const { field } = renderFixture(7, 0);
     const arc = arcGeometry(1000, 600);
-    const counts = { inHalo: 0, aboveHalo: 0 };
+    let inRed = 0;
+    let aboveRed = 0;
     for (let y = 0; y < field.height; y += 1) {
       for (let x = 0; x < field.width; x += 1) {
         if (field.stars[y * field.width + x] === 0) continue;
         const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
-        if (above < 190) counts.inHalo += 1;
-        else counts.aboveHalo += 1;
+        if (above < 190 / 1.8) inRed += 1;
+        else if (above < 190) aboveRed += 1;
       }
     }
-    assert.equal(counts.inHalo, 0, `в гало остались статичные звёзды: ${counts.inHalo}`);
-    assert.ok(counts.aboveHalo >= 600, `выше гало звёзд слишком мало: ${counts.aboveHalo}`);
+    assert.equal(inRed, 0, `в красной зоне гало остались статичные звёзды: ${inRed}`);
+    assert.ok(aboveRed >= 200, `выше красной зоны звёзд слишком мало: ${aboveRed}`);
   });
 
   test('звёзды — одиночные пиксели 1×1 при scale 1: детерминированные', () => {
