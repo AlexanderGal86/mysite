@@ -20,7 +20,7 @@ cp -- "$repo/index.html" "$scratch/www/"
 cp -- "$repo/css/theme.css" "$repo/css/sections.css" "$scratch/www/css/"
 for asset in css/hero.css css/infra-demo.css js/infra-demo.js js/infra-logic.js js/data/infra-data.js \
              css/ui-demo.css js/ui-demo.js js/ui-demo-logic.js js/data/tasks-data.js \
-             js/hero-backdrop.js js/hero-backdrop-geometry.js js/hero-backdrop-field.js js/hero-backdrop-snow.js; do
+             js/hero-backdrop.js js/hero-backdrop-geometry.js js/hero-backdrop-field.js js/hero-backdrop-planet.js js/hero-backdrop-snow.js; do
   if [[ -f "$repo/$asset" ]]; then
     mkdir -p -- "$scratch/www/${asset%/*}"
     cp -- "$repo/$asset" "$scratch/www/$asset"

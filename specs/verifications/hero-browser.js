@@ -394,7 +394,7 @@ export default async (page) => {
   await page.reload();
   await before.waitFor({state: 'visible', timeout: 2500});
   check(JSON.stringify(await uiState('before', [])) === JSON.stringify(flat), 'UI did not reset to before on reload');
-  const assets = ['/', '/css/theme.css', '/css/hero.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js', '/js/hero-backdrop-geometry.js', '/js/hero-backdrop-field.js', '/js/hero-backdrop-snow.js'];
+  const assets = ['/', '/css/theme.css', '/css/hero.css', '/css/sections.css', '/css/infra-demo.css', '/css/ui-demo.css', '/js/infra-demo.js', '/js/infra-logic.js', '/js/data/infra-data.js', '/js/ui-demo.js', '/js/ui-demo-logic.js', '/js/data/tasks-data.js', '/js/hero-backdrop.js', '/js/hero-backdrop-geometry.js', '/js/hero-backdrop-field.js', '/js/hero-backdrop-planet.js', '/js/hero-backdrop-snow.js'];
   check(bad.length === 0, `console or resource problems: ${JSON.stringify(bad)}`);
   check(seen.size === assets.length && assets.every(path => seen.has(path)), `unexpected requests: ${JSON.stringify([...seen])}`);
   return {browser, widths, tabStops: tabOrder.length, requests: [...seen], checks: 'anchors, keyboard, hover, motion, layout, backdrop, Linux filtering/selection, UI view/grouping/reset, console/network', minText: Math.min(...samples.filter(x => ['default', 'hover', 'focus', 'selected', 'selected hover'].includes(x.state) && x.text !== 'Схема: стрелки').map(x => x.ratio)), samples};
