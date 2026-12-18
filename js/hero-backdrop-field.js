@@ -18,6 +18,8 @@ const GLOW_PERIOD = 2500;
 const GLOW_LIFT_BASE = 0.78;
 const GLOW_LIFT_AMPLITUDE = 0.22;
 const LIFT_HEIGHT = 190;
+const FLAG_RED_SLOPE = 1.8;
+const RED_HALO_HEIGHT = LIFT_HEIGHT / FLAG_RED_SLOPE;
 const HALO_GAIN = 3;
 const HALO_CEILING = 0.9;
 const HALO_DENSITY = 0.62;
@@ -138,7 +140,8 @@ function plantStar(field, col, row, cell, size) {
   const px = (x + size / 2) / field.scale;
   const py = (y + size / 2) / field.scale;
   const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
-  if (above < 0) return;
+  // В красной зоне флагового гало нет статичных звёзд: на красном они читаются белым шумом.
+  if (above < RED_HALO_HEIGHT) return;
   const density = (STAR_BASE_DENSITY + STAR_SPRAY_DENSITY * falloff(above, DECAY.spray)) / (STAR_DENSITY_DIVISOR * Math.max(1, field.scale * field.scale));
   if ((h & 1023) / 1024 >= density * cell * cell) return;
   const brightness = (0.55 + 0.45 * (((h >>> 14) & 1023) / 1023)) * (0.55 + 0.45 * falloff(above, DECAY.twinkle));
@@ -232,8 +235,8 @@ function createBand(field) {
 
 // Цвет пикселя флагового гало: полосы перекрываются, пиксели соседних цветов чередуются по hash.
 function pickFlagColor(u, roll) {
-  const red = Math.max(0, 1 - u * 1.8);
-  const white = Math.max(0, u * 1.8 - 0.8);
+  const red = Math.max(0, 1 - u * FLAG_RED_SLOPE);
+  const white = Math.max(0, u * FLAG_RED_SLOPE - 0.8);
   const blue = Math.max(0, 1 - red - white);
   if (roll < red) return COLOR.flagRed;
   if (roll < red + blue) return COLOR.flagBlue;
