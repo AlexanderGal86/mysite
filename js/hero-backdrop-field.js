@@ -23,8 +23,8 @@ const HALO_GAIN = 3;
 const HALO_CEILING = 0.9;
 const HALO_DENSITY = 0.62;
 const HALO_INTENSITY = 0.84;
-const DENSE_HALO_END = 0.42;
-const DENSE_HALO_FADE = 0.16;
+const DENSE_HALO_END = 0.74;
+const DENSE_HALO_FADE = 0.1;
 const PSEUDO_SHIFT_DX = 17;
 const PSEUDO_SHIFT_DY = 31;
 const COLOR_ROLL_SALT = 0x9e3779b9;
@@ -253,7 +253,7 @@ function haloProfile(u) {
   return Math.min(HALO_CEILING, (1 - u) * HALO_GAIN);
 }
 
-// Плотная заливка только у красной каймы; к синей полосе плавно возвращается разреженная дизеризация.
+// Синяя/красная зона заполняется плотно; пустоты берут цвет по псевдо-смещённому hash.
 function haloDense(u) {
   return Math.max(0, Math.min(1, (DENSE_HALO_END - u) / DENSE_HALO_FADE));
 }
@@ -270,15 +270,17 @@ function paintRay(image, band, k, envelope, time) {
   const t = band[k + 1];
   if (t >= envelope) return;
   const u = t / envelope;
-  const mask = band[k + 8] * band[k + 8] * band[k + 9];
+  const calm = band[k + 8];
+  const mask = calm * calm * band[k + 9];
   const visible = haloProfile(u) * HALO_DENSITY * mask;
   const dense = haloDense(u) * mask;
   const threshold = band[k + 6];
   if (threshold >= visible && threshold >= dense) return;
-  const roll = threshold >= visible ? band[k + 12] : band[k + 7];
+  const roll = threshold < visible ? band[k + 7] : band[k + 12];
   const color = pickFlagColor(u, roll);
   const halo = haloBrightness(color, band[k + 10], band[k + 11], u, time) * STRENGTH.halo;
-  const scan = band[k + 5]; const i = band[k];
+  const scan = band[k + 5];
+  const i = band[k];
   image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + color[0] * halo) * scan));
   image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + color[1] * halo) * scan));
   image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + color[2] * halo) * scan));
