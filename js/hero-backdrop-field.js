@@ -143,8 +143,8 @@ function plantStar(field, col, row, cell, size) {
   const px = (x + size / 2) / field.scale;
   const py = (y + size / 2) / field.scale;
   const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
-  // Звёзды рисуются по всему небу до каймы: в гало они лежат на заднем плане и замещаются цветом.
-  if (above < 0) return;
+  // В гало нет статичных звёзд: белые точки исключены, пустоты заполняются цветами гало.
+  if (above < LIFT_HEIGHT) return;
   const density = (STAR_BASE_DENSITY + STAR_SPRAY_DENSITY * falloff(above, DECAY.spray)) / (STAR_DENSITY_DIVISOR * Math.max(1, field.scale * field.scale));
   if ((h & 1023) / 1024 >= density * cell * cell) return;
   const brightness = (0.55 + 0.45 * (((h >>> 14) & 1023) / 1023)) * (0.55 + 0.45 * falloff(above, DECAY.twinkle));
@@ -215,8 +215,7 @@ function bandEntry(x, y, field) {
   if (above < 0 || above >= LIFT_HEIGHT) return null;
   const cell = ditherCell(x, y, field.seed);
   splitHash(hashPixel(x, y, field.seed));
-  // База под гало без звезды: закрашенный пиксель гало полностью замещает звёздный фон.
-  skyTone(0);
+  skyTone(field.stars[y * field.width + x] / 255);
   const pick = (hashPixel(x, y, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
   const fillPick = (hashPixel(x + PSEUDO_SHIFT_DX, y + PSEUDO_SHIFT_DY, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
   const shine = (hashPixel(x, y, field.seed ^ SHINE_SALT) & 1023) / 1024;
