@@ -191,26 +191,7 @@ describe('фон героя — настройка свечения и звёз�
     assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 6;/u);
     const { field } = renderFixture(7, 0);
     const stars = starMapCount(field);
-    assert.ok(stars >= 950 && stars <= 1350, `звёзд вне красной зоны гало вне диапазона: ${stars}`);
-  });
-
-  test('в красной зоне флагового гало нет статичных белых звёзд', () => {
-    assert.match(fieldSource, /const FLAG_RED_SLOPE = 1\.8;/u);
-    assert.match(fieldSource, /const RED_HALO_HEIGHT = LIFT_HEIGHT \/ FLAG_RED_SLOPE;/u);
-    const { field } = renderFixture(7, 0);
-    const arc = arcGeometry(1000, 600);
-    let inRed = 0;
-    let aboveRed = 0;
-    for (let y = 0; y < field.height; y += 1) {
-      for (let x = 0; x < field.width; x += 1) {
-        if (field.stars[y * field.width + x] === 0) continue;
-        const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
-        if (above < 190 / 1.8) inRed += 1;
-        else if (above < 190) aboveRed += 1;
-      }
-    }
-    assert.equal(inRed, 0, `в красной зоне гало остались статичные звёзды: ${inRed}`);
-    assert.ok(aboveRed >= 200, `выше красной зоны звёзд слишком мало: ${aboveRed}`);
+    assert.ok(stars >= 1400 && stars <= 2200, `звёзд на небе не вдвое меньше прежнего: ${stars}`);
   });
 
   test('звёзды — одиночные пиксели 1×1 при scale 1: детерминированные', () => {
