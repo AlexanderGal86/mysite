@@ -25,6 +25,7 @@ const HALO_DENSITY = 0.62;
 const HALO_INTENSITY = 0.84;
 const DENSE_HALO_END = 0.74;
 const DENSE_HALO_FADE = 0.1;
+const BLUE_MIX_RATIO = 0.35;
 const PSEUDO_SHIFT_DX = 17;
 const PSEUDO_SHIFT_DY = 31;
 const COLOR_ROLL_SALT = 0x9e3779b9;
@@ -258,6 +259,13 @@ function haloDense(u) {
   return Math.max(0, Math.min(1, (DENSE_HALO_END - u) / DENSE_HALO_FADE));
 }
 
+// Псевдо-смешение в плотной зоне: часть синих пикселей переводится в красные, чтобы синий не был сплошным.
+function haloMixColor(u, roll, jitter, dense) {
+  const color = pickFlagColor(u, roll);
+  if (color === COLOR.flagBlue && dense > 0 && jitter < BLUE_MIX_RATIO * dense) return COLOR.flagRed;
+  return color;
+}
+
 // Перелив яркости красных пикселей: hash-разброс и медленная волна по плоскости красной полосы.
 function haloBrightness(color, shine, phase, u, time) {
   if (color !== COLOR.flagRed) return HALO_INTENSITY;
@@ -270,17 +278,16 @@ function paintRay(image, band, k, envelope, time) {
   const t = band[k + 1];
   if (t >= envelope) return;
   const u = t / envelope;
-  const calm = band[k + 8];
-  const mask = calm * calm * band[k + 9];
+  const mask = band[k + 8] * band[k + 8] * band[k + 9];
   const visible = haloProfile(u) * HALO_DENSITY * mask;
   const dense = haloDense(u) * mask;
   const threshold = band[k + 6];
   if (threshold >= visible && threshold >= dense) return;
-  const roll = threshold < visible ? band[k + 7] : band[k + 12];
-  const color = pickFlagColor(u, roll);
+  const roll = threshold >= visible ? band[k + 12] : band[k + 7];
+  const jitter = threshold >= visible ? band[k + 7] : band[k + 12];
+  const color = haloMixColor(u, roll, jitter, dense);
   const halo = haloBrightness(color, band[k + 10], band[k + 11], u, time) * STRENGTH.halo;
-  const scan = band[k + 5];
-  const i = band[k];
+  const scan = band[k + 5]; const i = band[k];
   image.data[i] = Math.min(255, Math.max(0, (band[k + 2] + color[0] * halo) * scan));
   image.data[i + 1] = Math.min(255, Math.max(0, (band[k + 3] + color[1] * halo) * scan));
   image.data[i + 2] = Math.min(255, Math.max(0, (band[k + 4] + color[2] * halo) * scan));
