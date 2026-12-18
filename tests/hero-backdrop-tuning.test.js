@@ -189,7 +189,7 @@ describe('фон героя — настройка свечения и звёз�
   });
 
   test('синяя/красная зона заполнена без пустот, цвета перемешаны псевдо-смещённым hash', () => {
-    const patterns = [/const DENSE_HALO_END = 0\.74;/u, /const DENSE_HALO_FADE = 0\.1;/u, /const PSEUDO_SHIFT_DX = 17;/u, /const PSEUDO_SHIFT_DY = 31;/u, /function haloDense\(u\)/u, /band\[k \+ 12\]/u, /k \+= 13/u];
+    const patterns = [/const DENSE_HALO_END = 0\.74;/u, /const DENSE_HALO_FADE = 0\.1;/u, /const BLUE_MIX_RATIO = 0\.35;/u, /const PSEUDO_SHIFT_DX = 17;/u, /const PSEUDO_SHIFT_DY = 31;/u, /function haloDense\(u\)/u, /function haloMixColor\(/u, /band\[k \+ 12\]/u, /k \+= 13/u];
     for (const pattern of patterns) assert.match(fieldSource, pattern);
     const { image } = renderFixture(7, 0); const arc = arcGeometry(1000, 600);
     const count = { total: 0, colored: 0, red: 0, blue: 0 };
