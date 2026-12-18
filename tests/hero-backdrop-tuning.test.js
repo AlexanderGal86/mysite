@@ -215,29 +215,32 @@ describe('фон героя — настройка свечения и звёз�
     assert.match(fieldSource, /const STAR_DENSITY_DIVISOR = 6;/u);
     const { field } = renderFixture(7, 0);
     const stars = starMapCount(field);
-    assert.ok(stars >= 1400 && stars <= 2200, `звёзд на небе вне диапазона: ${stars}`);
+    assert.ok(stars >= 650 && stars <= 900, `звёзд выше гало вне диапазона: ${stars}`);
   });
 
-  test('звёзды лежат на заднем плане: есть под гало, но закрашенное гало их полностью замещает', () => {
-    assert.match(fieldSource, /if \(above < 0\) return;/u);
-    assert.match(fieldSource, /skyTone\(0\);/u);
+  test('в гало нет статичных белых звёзд', () => {
+    assert.match(fieldSource, /const LIFT_HEIGHT = 190;/u);
+    assert.match(fieldSource, /if \(above < LIFT_HEIGHT\) return;/u);
     const { field } = renderFixture(7, 0);
-    let starsInHalo = 0;
-    let maxSky = 0;
-    for (let k = 0; k < field.band.length; k += 13) {
-      const pixel = field.band[k] / 4;
-      if (field.stars[pixel] === 0) continue;
-      starsInHalo += 1;
-      maxSky = Math.max(maxSky, field.band[k + 2], field.band[k + 3], field.band[k + 4]);
+    const arc = arcGeometry(1000, 600);
+    const counts = { inHalo: 0, aboveHalo: 0 };
+    for (let y = 0; y < field.height; y += 1) {
+      for (let x = 0; x < field.width; x += 1) {
+        if (field.stars[y * field.width + x] === 0) continue;
+        const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
+        if (above < 190) counts.inHalo += 1;
+        else counts.aboveHalo += 1;
+      }
     }
-    assert.ok(starsInHalo > 800, `под гало мало звёзд: ${starsInHalo}`);
-    assert.ok(maxSky < 40, `в базе гало остался свет звезды: ${maxSky}`);
+    assert.equal(counts.inHalo, 0, `в гало остались статичные звёзды: ${counts.inHalo}`);
+    assert.ok(counts.aboveHalo >= 600, `выше гало звёзд слишком мало: ${counts.aboveHalo}`);
   });
 
   test('звёзды — одиночные пиксели 1×1 при scale 1: детерминированные', () => {
     assert.match(fieldSource, /const STAR_DIAMETER = 1;/u);
     assert.match(fieldSource, /function starSize\(scale\)/u);
     assert.match(fieldSource, /shadePixel\(px, py, field, field\.stars\[i\] \/ 255/u);
+    assert.match(fieldSource, /skyTone\(field\.stars\[y \* field\.width \+ x\] \/ 255\);/u);
     const { field, image } = renderField(400, 400, { scale: 1, seed: 7 });
     const blobs = starBlobs(image, { x0: 0, y0: 0, x1: 390, y1: 60 });
     assert.ok(blobs.length >= 200 && blobs.length <= 360, `звёзд в полосе неба слишком мало или много: ${blobs.length}`);
