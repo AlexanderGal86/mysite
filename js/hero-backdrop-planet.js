@@ -14,6 +14,7 @@ const LINE_ALPHA = 0.68;
 const SPIN_PERIOD = 360000;
 const STEPS_PER_TURN = (Math.PI * 2) / LON_STEP;
 const SPIN_STEP_MS = SPIN_PERIOD / STEPS_PER_TURN;
+const LAT_STEP_MS = 5000;
 const MIN_DEN = 1e-9;
 
 const AXIS = basis([0.08, 0.48, 0.87]);
@@ -81,10 +82,6 @@ function sampleGlobe(px, py, arc) {
   return true;
 }
 
-function nearestOffset(angle, step) {
-  return Math.abs(angle - Math.round(angle / step) * step);
-}
-
 function lineAlpha(dist) {
   if (dist > HALF_WIDTH + LINE_HALO) return 0;
   const core = Math.max(0, Math.min(1, HALF_WIDTH + 0.5 - dist));
@@ -93,12 +90,13 @@ function lineAlpha(dist) {
 }
 
 function storePlanetSample(out, index, calm) {
-  const latPx = nearestOffset(globe.lat, LAT_STEP) / Math.max(globe.latRate, MIN_DEN);
+  const latStepPx = LAT_STEP / Math.max(globe.latRate, MIN_DEN);
   const lonStepPx = LON_STEP / Math.max(globe.lonRate, MIN_DEN);
   out.index.push(index);
+  out.latNorm.push(globe.lat / LAT_STEP);
+  out.latStepPx.push(latStepPx);
   out.lonNorm.push(globe.lon / LON_STEP);
   out.lonStepPx.push(lonStepPx);
-  out.latPair.push(Math.abs(latPx - HALF_SEP));
   out.calmValues.push(Math.round(calm * 255));
 }
 
@@ -114,7 +112,7 @@ function collectPlanetRow(y, spec, out) {
 
 // Предрасчёт выборки поверхности планеты: один раз на размер, кадры только смещают фазу долготы.
 export function createPlanetGrid({ width, height, scale, arc, quiet = [] }) {
-  const out = { index: [], lonNorm: [], lonStepPx: [], latPair: [], calmValues: [] };
+  const out = { index: [], latNorm: [], latStepPx: [], lonNorm: [], lonStepPx: [], calmValues: [] };
   const spec = { width, scale, arc, quiet };
   const yStart = Math.max(0, Math.floor((arc.cy - arc.radius) * scale));
   for (let y = yStart; y < height; y += 1) collectPlanetRow(y, spec, out);
@@ -123,24 +121,28 @@ export function createPlanetGrid({ width, height, scale, arc, quiet = [] }) {
     height,
     count: out.index.length,
     index: Uint32Array.from(out.index),
+    latNorm: Float32Array.from(out.latNorm),
+    latStepPx: Float32Array.from(out.latStepPx),
     lonNorm: Float32Array.from(out.lonNorm),
     lonStepPx: Float32Array.from(out.lonStepPx),
-    latPair: Float32Array.from(out.latPair),
     calm: Uint8Array.from(out.calmValues),
   };
 }
 
-function gridDistances(shift) {
-  const latPx = nearestOffset(globe.lat, LAT_STEP) / Math.max(globe.latRate, MIN_DEN);
-  const lonPx = nearestOffset(globe.lon + shift, LON_STEP) / Math.max(globe.lonRate, MIN_DEN);
-  return Math.min(Math.abs(latPx - HALF_SEP), Math.abs(lonPx - HALF_SEP));
+function nearestPair(norm, stepPx, shift) {
+  const phase = norm + shift;
+  const frac = phase - Math.round(phase);
+  return Math.abs(Math.abs(frac) * stepPx - HALF_SEP);
 }
 
-// Альфа двойной линии в CSS-точке поверхности планеты; time сдвигает долготу, имитируя вращение сферы.
+// Альфа двойной линии в CSS-точке поверхности планеты; time двигает долготы вокруг оси и широты вглубь.
 export function planetGridAlpha(px, py, arc, calm = 1, time = 0) {
   if (calm <= 0 || !sampleGlobe(px, py, arc)) return 0;
-  const shift = ((time / SPIN_STEP_MS) % 1) * LON_STEP;
-  return lineAlpha(gridDistances(shift)) * calm;
+  const latStepPx = LAT_STEP / Math.max(globe.latRate, MIN_DEN);
+  const lonStepPx = LON_STEP / Math.max(globe.lonRate, MIN_DEN);
+  const lat = nearestPair(globe.lat / LAT_STEP, latStepPx, -((time / LAT_STEP_MS) % 1));
+  const lon = nearestPair(globe.lon / LON_STEP, lonStepPx, (time / SPIN_STEP_MS) % 1);
+  return lineAlpha(Math.min(lat, lon)) * calm;
 }
 
 function blendGrid(data, at, alpha) {
@@ -150,16 +152,16 @@ function blendGrid(data, at, alpha) {
   data[at + 2] = data[at + 2] * keep + COLOR.grid[2] * alpha;
 }
 
-// Кадр сетки: двойные тонкие линии широты и долготы ползут по долготе, затем снова расходятся парами.
+// Кадр сетки: долготы вращаются вокруг оси, широты ползут от горизонта к зрителю, в центр диска.
 export function paintPlanetGrid(image, layer, time = 0) {
-  const shift = (time / SPIN_STEP_MS) % 1;
-  const { count, index, lonNorm, lonStepPx, latPair, calm } = layer;
+  const latShift = -((time / LAT_STEP_MS) % 1);
+  const lonShift = (time / SPIN_STEP_MS) % 1;
+  const { count, index, latNorm, latStepPx, lonNorm, lonStepPx, calm } = layer;
   const data = image.data;
   for (let k = 0; k < count; k += 1) {
-    const phase = lonNorm[k] + shift;
-    const frac = phase - Math.round(phase);
-    const lonPair = Math.abs(Math.abs(frac) * lonStepPx[k] - HALF_SEP);
-    const alpha = lineAlpha(Math.min(latPair[k], lonPair)) * (calm[k] / 255);
+    const lat = nearestPair(latNorm[k], latStepPx[k], latShift);
+    const lon = nearestPair(lonNorm[k], lonStepPx[k], lonShift);
+    const alpha = lineAlpha(Math.min(lat, lon)) * (calm[k] / 255);
     if (alpha <= 0) continue;
     blendGrid(data, index[k] * 4, alpha);
   }
