@@ -19,14 +19,11 @@ const GLOW_LIFT_BASE = 0.78;
 const GLOW_LIFT_AMPLITUDE = 0.22;
 const LIFT_HEIGHT = 190;
 const FLAG_RED_SLOPE = 1.8;
+const RED_HALO_HEIGHT = LIFT_HEIGHT / FLAG_RED_SLOPE;
 const HALO_GAIN = 3;
 const HALO_CEILING = 0.9;
 const HALO_DENSITY = 0.62;
 const HALO_INTENSITY = 0.84;
-const DENSE_HALO_END = 0.74;
-const DENSE_HALO_FADE = 0.1;
-const PSEUDO_SHIFT_DX = 17;
-const PSEUDO_SHIFT_DY = 31;
 const COLOR_ROLL_SALT = 0x9e3779b9;
 const SHINE_SALT = 0x27d4eb2f;
 const SHINE_PERIOD = 2000;
@@ -143,8 +140,8 @@ function plantStar(field, col, row, cell, size) {
   const px = (x + size / 2) / field.scale;
   const py = (y + size / 2) / field.scale;
   const above = Math.hypot(px - field.arc.cx, py - field.arc.cy) - field.arc.radius;
-  // В гало нет статичных звёзд: белые точки исключены, пустоты заполняются цветами гало.
-  if (above < LIFT_HEIGHT) return;
+  // В красной зоне флагового гало нет статичных звёзд: на красном они читаются белым шумом.
+  if (above < RED_HALO_HEIGHT) return;
   const density = (STAR_BASE_DENSITY + STAR_SPRAY_DENSITY * falloff(above, DECAY.spray)) / (STAR_DENSITY_DIVISOR * Math.max(1, field.scale * field.scale));
   if ((h & 1023) / 1024 >= density * cell * cell) return;
   const brightness = (0.55 + 0.45 * (((h >>> 14) & 1023) / 1023)) * (0.55 + 0.45 * falloff(above, DECAY.twinkle));
@@ -217,12 +214,11 @@ function bandEntry(x, y, field) {
   splitHash(hashPixel(x, y, field.seed));
   skyTone(field.stars[y * field.width + x] / 255);
   const pick = (hashPixel(x, y, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
-  const fillPick = (hashPixel(x + PSEUDO_SHIFT_DX, y + PSEUDO_SHIFT_DY, field.seed ^ COLOR_ROLL_SALT) & 1023) / 1024;
   const shine = (hashPixel(x, y, field.seed ^ SHINE_SALT) & 1023) / 1024;
   const phase = px * SHINE_SPATIAL + py * SHINE_SLOPE;
   return [
     (y * field.width + x) * 4, above, sky.red, sky.green, sky.blue, y % 3 === 2 ? 0.9 : 1, cell.threshold, pick,
-    quietFade(px, py, field.quiet), plateMask(px, py, field.plates), shine, phase, fillPick,
+    quietFade(px, py, field.quiet), plateMask(px, py, field.plates), shine, phase,
   ];
 }
 
@@ -252,11 +248,6 @@ function haloProfile(u) {
   return Math.min(HALO_CEILING, (1 - u) * HALO_GAIN);
 }
 
-// Синяя/красная зона заполняется плотно; пустоты берут цвет по псевдо-смещённому hash.
-function haloDense(u) {
-  return Math.max(0, Math.min(1, (DENSE_HALO_END - u) / DENSE_HALO_FADE));
-}
-
 // Перелив яркости красных пикселей: hash-разброс и медленная волна по плоскости красной полосы.
 function haloBrightness(color, shine, phase, u, time) {
   if (color !== COLOR.flagRed) return HALO_INTENSITY;
@@ -270,13 +261,9 @@ function paintRay(image, band, k, envelope, time) {
   if (t >= envelope) return;
   const u = t / envelope;
   const calm = band[k + 8];
-  const mask = calm * calm * band[k + 9];
-  const visible = haloProfile(u) * HALO_DENSITY * mask;
-  const dense = haloDense(u) * mask;
-  const threshold = band[k + 6];
-  if (threshold >= visible && threshold >= dense) return;
-  const roll = threshold < visible ? band[k + 7] : band[k + 12];
-  const color = pickFlagColor(u, roll);
+  const visible = haloProfile(u) * HALO_DENSITY * calm * calm * band[k + 9];
+  if (band[k + 6] >= visible) return;
+  const color = pickFlagColor(u, band[k + 7]);
   const halo = haloBrightness(color, band[k + 10], band[k + 11], u, time) * STRENGTH.halo;
   const scan = band[k + 5];
   const i = band[k];
@@ -288,5 +275,5 @@ function paintRay(image, band, k, envelope, time) {
 function paintRays(image, field, time) {
   const { band } = field;
   const envelope = glowLift(time) * LIFT_HEIGHT;
-  for (let k = 0; k < band.length; k += 13) paintRay(image, band, k, envelope, time);
+  for (let k = 0; k < band.length; k += 12) paintRay(image, band, k, envelope, time);
 }
