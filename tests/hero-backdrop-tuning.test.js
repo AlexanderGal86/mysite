@@ -184,34 +184,31 @@ describe('фон героя — настройка свечения и звёз�
     assert.ok(halo.blue.some((u) => u < 1 / 3) && halo.red.some((u) => u >= 1 / 3), 'красные и синие пиксели не перемешиваются');
     assert.ok(halo.white.some((u) => u < 2 / 3), 'белые пиксели не примешиваются к синим');
     const coverage = (halo.red.length + halo.blue.length + halo.white.length) / halo.total;
-    assert.ok(coverage > 0.55 && coverage < 0.68, `общее покрытие гало вне диапазона: ${coverage}`);
+    assert.ok(coverage > 0.72 && coverage < 0.85, `общее покрытие гало вне диапазона: ${coverage}`);
     assert.ok(halo.maxChannel <= 254 && halo.maxChannel >= 190, `яркость полос вне диапазона: ${halo.maxChannel}`);
   });
 
-  test('красная кайма плотная, синяя зона — разреженная дизеризация с тёмными промежутками', () => {
-    const patterns = [/const DENSE_HALO_END = 0\.42;/u, /const DENSE_HALO_FADE = 0\.16;/u, /const PSEUDO_SHIFT_DX = 17;/u, /const PSEUDO_SHIFT_DY = 31;/u, /function haloDense\(u\)/u, /band\[k \+ 12\]/u, /k \+= 13/u];
+  test('синяя/красная зона заполнена без пустот, цвета перемешаны псевдо-смещённым hash', () => {
+    const patterns = [/const DENSE_HALO_END = 0\.74;/u, /const DENSE_HALO_FADE = 0\.1;/u, /const PSEUDO_SHIFT_DX = 17;/u, /const PSEUDO_SHIFT_DY = 31;/u, /function haloDense\(u\)/u, /band\[k \+ 12\]/u, /k \+= 13/u];
     for (const pattern of patterns) assert.match(fieldSource, pattern);
-    assert.doesNotMatch(fieldSource, /BLUE_MIX_RATIO|haloMixColor/u);
     const { image } = renderFixture(7, 0); const arc = arcGeometry(1000, 600);
-    const count = { redTotal: 0, redColored: 0, blueTotal: 0, blueColored: 0, blueBright: 0 };
+    const count = { total: 0, colored: 0, red: 0, blue: 0 };
     for (let y = 0; y < image.height; y += 1) {
       for (let x = 0; x < image.width; x += 1) {
         const above = Math.hypot((x + 0.5) / 0.5 - arc.cx, (y + 0.5) / 0.5 - arc.cy) - arc.radius;
-        const u = above / (0.78 * 190);
-        if (above < 0 || u >= 0.66) continue;
+        if (above < 0 || above / (0.78 * 190) >= 0.64) continue;
+        count.total += 1;
         const at = (y * image.width + x) * 4;
         const [r, g, b] = image.data.slice(at, at + 3);
         const isRed = r > g + 25 && r > b + 10; const isBlue = b > r + 20 && b > g + 10;
         const isWhite = Math.min(r, g, b) > 60 && Math.max(r, g, b) - Math.min(r, g, b) < 30;
-        const colored = isRed || isBlue || isWhite;
-        if (u < 0.24) { count.redTotal += 1; if (colored) count.redColored += 1; } else if (u >= 0.46) { count.blueTotal += 1; if (colored) count.blueColored += 1; if (isBlue) count.blueBright += 1; }
+        if (isRed || isBlue || isWhite) count.colored += 1;
+        if (isRed) count.red += 1; if (isBlue) count.blue += 1;
       }
     }
-    assert.ok(count.redTotal > 3000, `мало пикселей красной зоны: ${count.redTotal}`);
-    assert.equal(count.redColored, count.redTotal, `в красной зоне остались пустоты: ${count.redTotal - count.redColored}`);
-    const blueCoverage = count.blueColored / count.blueTotal;
-    assert.ok(blueCoverage > 0.38 && blueCoverage < 0.65, `синяя зона не разреженная: ${blueCoverage}`);
-    assert.ok(count.blueBright > 400, `ярких синих пикселей мало: ${count.blueBright}`);
+    assert.ok(count.total > 5000, `мало пикселей плотной зоны: ${count.total}`);
+    assert.equal(count.colored, count.total, `в плотной зоне остались пустоты: ${count.total - count.colored}`);
+    assert.ok(count.red > 500 && count.blue > 500, `синие и красные пиксели не перемешиваются: ${count.red}/${count.blue}`);
   });
 
   test('звёзды ещё вдвое реже: делитель 6, плотность неба вдвое ниже прежней', () => {
