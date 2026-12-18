@@ -11,7 +11,7 @@ import {
   hashPixel,
   quietFade,
 } from './hero-backdrop-geometry.js';
-import { planetGridAlpha } from './hero-backdrop-planet.js';
+import { createPlanetGrid, paintPlanetGrid } from './hero-backdrop-planet.js';
 
 const BREATH_PERIOD = 4000;
 const GLOW_PERIOD = 2500;
@@ -84,25 +84,12 @@ function shadeSun(depth, calm) {
 }
 
 // Один пиксель в CSS-координатах: знак расстояния до круга решает, небо это или свечение.
-// Белая полупрозрачная сетка широты и долготы поверх свечения планеты; гаснет вместе с тихими зонами.
-function paintPlanetGrid(px, py, arc, calm) {
-  const alpha = planetGridAlpha(px, py, arc, calm);
-  if (alpha <= 0) return;
-  shade.red = shade.red * (1 - alpha) + COLOR.grid[0] * alpha;
-  shade.green = shade.green * (1 - alpha) + COLOR.grid[1] * alpha;
-  shade.blue = shade.blue * (1 - alpha) + COLOR.grid[2] * alpha;
-}
-
 function shadePixel(px, py, field, star, h) {
   splitHash(h);
   shade.phase = Math.round(255 * Math.min(1, Math.max(0, field.arc.mirrored ? 1 - px / field.arc.endX : px / field.arc.endX)));
   const depth = field.arc.radius - Math.hypot(px - field.arc.cx, py - field.arc.cy);
   if (depth < 0) shadeSky(star);
-  else {
-    const calm = quietFade(px, py, field.quiet);
-    shadeSun(depth, calm);
-    paintPlanetGrid(px, py, field.arc, calm);
-  }
+  else shadeSun(depth, quietFade(px, py, field.quiet));
 }
 
 function shadeBackdropPixel(x, y, field) {
@@ -179,6 +166,7 @@ export function createBackdrop(width, height, { scale = PIXEL_SCALE, seed = DEFA
   const field = { width, height, scale, seed, quiet, plates, avoided, arc, base, pulse, phase };
   createStars(field);
   fillBase(field);
+  field.planet = createPlanetGrid(field);
   field.band = createBand(field);
   return field;
 }
@@ -200,6 +188,7 @@ export function paintBackdrop(image, field, time = 0) {
     image.data[i * 4 + 2] = Math.min(255, (base[i * 3 + 2] * factor) / 256 | 0);
     image.data[i * 4 + 3] = 255;
   }
+  paintPlanetGrid(image, field.planet, time);
   paintRays(image, field, time);
 }
 

@@ -1,11 +1,19 @@
-// Сетка широты и долготы на планете: ортографическая проекция сферы с центром и радиусом дуги.
+// Двойная сетка широты и долготы на планете: ортографическая проекция сферы и вращение по долготе.
+import { COLOR, quietFade } from './hero-backdrop-geometry.js';
+
 const DEG = Math.PI / 180;
 const LAT_STEP = 4.5 * DEG;
 const LON_STEP = 5 * DEG;
-const LINE_WIDTH = 5.5;
-const LINE_HALO = 2.5;
-const LINE_HALO_ALPHA = 0.14;
-const LINE_ALPHA = 0.62;
+const LINE_WIDTH = 2;
+const LINE_GAP = 1.5;
+const HALF_SEP = (LINE_WIDTH + LINE_GAP) / 2;
+const HALF_WIDTH = LINE_WIDTH / 2;
+const LINE_HALO = 0.5;
+const LINE_HALO_ALPHA = 0.1;
+const LINE_ALPHA = 0.68;
+const SPIN_PERIOD = 360000;
+const STEPS_PER_TURN = (Math.PI * 2) / LON_STEP;
+const SPIN_STEP_MS = SPIN_PERIOD / STEPS_PER_TURN;
 const MIN_DEN = 1e-9;
 
 const AXIS = basis([0.08, 0.48, 0.87]);
@@ -77,13 +85,82 @@ function nearestOffset(angle, step) {
   return Math.abs(angle - Math.round(angle / step) * step);
 }
 
-// Альфа белой полупрозрачной линии в CSS-точке поверхности планеты; ширина постоянна в экранных пикселях.
-export function planetGridAlpha(px, py, arc, calm = 1) {
-  if (calm <= 0 || !sampleGlobe(px, py, arc)) return 0;
+function lineAlpha(dist) {
+  if (dist > HALF_WIDTH + LINE_HALO) return 0;
+  const core = Math.max(0, Math.min(1, HALF_WIDTH + 0.5 - dist));
+  const halo = Math.max(0, Math.min(1, HALF_WIDTH + LINE_HALO - dist)) * LINE_HALO_ALPHA;
+  return Math.min(1, core + halo) * LINE_ALPHA;
+}
+
+function storePlanetSample(out, index, calm) {
   const latPx = nearestOffset(globe.lat, LAT_STEP) / Math.max(globe.latRate, MIN_DEN);
-  const lonPx = nearestOffset(globe.lon, LON_STEP) / Math.max(globe.lonRate, MIN_DEN);
-  const dist = Math.min(latPx, lonPx);
-  const core = Math.max(0, Math.min(1, LINE_WIDTH / 2 + 0.5 - dist));
-  const halo = Math.max(0, Math.min(1, LINE_WIDTH / 2 + LINE_HALO - dist)) * LINE_HALO_ALPHA;
-  return Math.min(1, core + halo) * LINE_ALPHA * calm;
+  const lonStepPx = LON_STEP / Math.max(globe.lonRate, MIN_DEN);
+  out.index.push(index);
+  out.lonNorm.push(globe.lon / LON_STEP);
+  out.lonStepPx.push(lonStepPx);
+  out.latPair.push(Math.abs(latPx - HALF_SEP));
+  out.calmValues.push(Math.round(calm * 255));
+}
+
+function collectPlanetRow(y, spec, out) {
+  const cssY = (y + 0.5) / spec.scale;
+  for (let x = 0; x < spec.width; x += 1) {
+    const cssX = (x + 0.5) / spec.scale;
+    const calm = quietFade(cssX, cssY, spec.quiet);
+    if (calm <= 0 || !sampleGlobe(cssX, cssY, spec.arc)) continue;
+    storePlanetSample(out, y * spec.width + x, calm);
+  }
+}
+
+// Предрасчёт выборки поверхности планеты: один раз на размер, кадры только смещают фазу долготы.
+export function createPlanetGrid({ width, height, scale, arc, quiet = [] }) {
+  const out = { index: [], lonNorm: [], lonStepPx: [], latPair: [], calmValues: [] };
+  const spec = { width, scale, arc, quiet };
+  const yStart = Math.max(0, Math.floor((arc.cy - arc.radius) * scale));
+  for (let y = yStart; y < height; y += 1) collectPlanetRow(y, spec, out);
+  return {
+    width,
+    height,
+    count: out.index.length,
+    index: Uint32Array.from(out.index),
+    lonNorm: Float32Array.from(out.lonNorm),
+    lonStepPx: Float32Array.from(out.lonStepPx),
+    latPair: Float32Array.from(out.latPair),
+    calm: Uint8Array.from(out.calmValues),
+  };
+}
+
+function gridDistances(shift) {
+  const latPx = nearestOffset(globe.lat, LAT_STEP) / Math.max(globe.latRate, MIN_DEN);
+  const lonPx = nearestOffset(globe.lon + shift, LON_STEP) / Math.max(globe.lonRate, MIN_DEN);
+  return Math.min(Math.abs(latPx - HALF_SEP), Math.abs(lonPx - HALF_SEP));
+}
+
+// Альфа двойной линии в CSS-точке поверхности планеты; time сдвигает долготу, имитируя вращение сферы.
+export function planetGridAlpha(px, py, arc, calm = 1, time = 0) {
+  if (calm <= 0 || !sampleGlobe(px, py, arc)) return 0;
+  const shift = ((time / SPIN_STEP_MS) % 1) * LON_STEP;
+  return lineAlpha(gridDistances(shift)) * calm;
+}
+
+function blendGrid(data, at, alpha) {
+  const keep = 1 - alpha;
+  data[at] = data[at] * keep + COLOR.grid[0] * alpha;
+  data[at + 1] = data[at + 1] * keep + COLOR.grid[1] * alpha;
+  data[at + 2] = data[at + 2] * keep + COLOR.grid[2] * alpha;
+}
+
+// Кадр сетки: двойные тонкие линии широты и долготы ползут по долготе, затем снова расходятся парами.
+export function paintPlanetGrid(image, layer, time = 0) {
+  const shift = (time / SPIN_STEP_MS) % 1;
+  const { count, index, lonNorm, lonStepPx, latPair, calm } = layer;
+  const data = image.data;
+  for (let k = 0; k < count; k += 1) {
+    const phase = lonNorm[k] + shift;
+    const frac = phase - Math.round(phase);
+    const lonPair = Math.abs(Math.abs(frac) * lonStepPx[k] - HALF_SEP);
+    const alpha = lineAlpha(Math.min(latPair[k], lonPair)) * (calm[k] / 255);
+    if (alpha <= 0) continue;
+    blendGrid(data, index[k] * 4, alpha);
+  }
 }
