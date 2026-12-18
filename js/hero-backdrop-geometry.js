@@ -19,6 +19,7 @@ export const COLOR = {
   flagWhite: [235, 235, 235],
   flagBlue: [60, 120, 230],
   flagRed: [214, 56, 64],
+  grid: [244, 247, 252],
   star: [235, 240, 255],
 };
 export const DECAY = { rim: 2.5, core: 14, medium: 120, wide: 600, halo: 8, spray: 180, twinkle: 250 };
