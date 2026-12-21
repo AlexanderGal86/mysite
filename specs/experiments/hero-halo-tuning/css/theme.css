@@ -1,0 +1,168 @@
+/* story: e01s01 — тема (цвета, отступы, размеры), затем правила каркаса. */
+:root {
+  color-scheme: dark;
+
+  /* Цвета — только #rrggbb: без альфа-канала, чтобы контраст считался по переменным. */
+  --color-bg: #15181d;
+  --color-surface: #1d2127;
+  --color-surface-raised: #262c34;
+  --color-surface-sunken: #191d23;
+  --color-border: #343b45;
+  --color-border-control: #66717e;
+  --color-text: #eef1f5;
+  --color-text-muted: #a7b0bd;
+  --color-accent: #2fd3bd;
+  --color-accent-ink: #0b1514;
+  --color-hero-bg: #0b0b0e;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+  --space-11: 12rem;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --text-step-small: 0.875rem;
+  --text-step-0: 1rem;
+  --text-step-1: 1.25rem;
+  --text-step-2: 1.5rem;
+  --text-step-3: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
+  --leading-tight: 1.1;
+  --leading-body: 1.6;
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.08em;
+  --content-width: 75rem;
+  --content-half: calc((var(--content-width) - var(--space-7)) / 2);
+  --gutter: 1.25rem;
+  --radius: 0.5rem;
+  --control-height: 2.75rem;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --duration-fast: 150ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-step-0);
+  line-height: var(--leading-body);
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
+}
+
+.container {
+  width: 100%;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Шапка закреплена сверху: непрозрачный фон, чтобы контент не просвечивал при прокрутке */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+@media (max-width: 47.99rem) {
+  html {
+    scroll-padding-top: 10rem;
+  }
+}
+
+.site-header .container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-4);
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.site-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-nav a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+
+/* Нумерованная рейка шагов процесса: тонкая линия сверху, номер моноширинным */
+.steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+  counter-reset: step;
+  color: var(--color-text-muted);
+  font-size: var(--text-step-small);
+}
+
+.steps > li::before {
+  counter-increment: step;
+  content: "0" counter(step);
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .button, *, *::before, *::after {
+    transition: none;
+    animation: none;
+  }
+}
