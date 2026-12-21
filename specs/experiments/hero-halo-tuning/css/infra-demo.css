@@ -1,0 +1,120 @@
+/* story: e01s03 — демо «Панель Linux-инфраструктуры»: родные кнопки фильтров и сервисов, встроенные подробности */
+#infra-demo {
+  overflow-wrap: anywhere;
+}
+
+/* Авторский display перебивает браузерное правило [hidden], поэтому сокрытие задаётся здесь. */
+#infra-demo [hidden] {
+  display: none;
+}
+
+#infra-ui {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+#infra-demo noscript p {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+#infra-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+#infra-demo button {
+  display: grid;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-step-small);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+#infra-demo button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+}
+
+#infra-filters button {
+  padding-inline: var(--space-4);
+  text-align: center;
+}
+
+#infra-filters button[aria-pressed="true"] {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+#infra-services {
+  display: grid;
+  gap: var(--space-2);
+}
+
+#infra-services .service__name {
+  grid-area: name;
+}
+
+#infra-services .service__role {
+  grid-area: role;
+}
+
+#infra-services .service__state {
+  grid-area: state;
+}
+
+/* Узкая панель: имя, назначение и состояние идут столбцом */
+#infra-services button {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "name" "role" "state";
+}
+
+@container (width >= 20rem) {
+  #infra-services button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name state" "role role";
+  }
+}
+
+@container (width >= 27rem) {
+  #infra-services button {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "name role state";
+  }
+}
+
+#infra-details {
+  border-radius: var(--radius);
+}
+
+#infra-details .label {
+  margin-block: var(--space-3) var(--space-2);
+}
+
+#infra-details .label:first-child {
+  margin-top: 0;
+}
+
+#infra-details .facts {
+  grid-template-columns: 1fr;
+}
+
+@container (width >= 24rem) {
+  #infra-details .facts {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+}
+
+.infra__events {
+  margin: 0;
+  padding-left: var(--space-5);
+}
